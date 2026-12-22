@@ -16,7 +16,7 @@ static W base[512],stage[512],path[512],sys[512],cmd[1600],app[512],sub[512];
 static Startup si;
 static Process proc;
 static W* add(W *dst,const W *src){while(*src)*dst++=*src++;*dst=0;return dst;}
-static int msg(const W *s,int flags){return MessageBoxW(0,s,L"Meeting Audio 0.3.18 | Setup",flags|0x10000);}
+static int msg(const W *s,int flags){return MessageBoxW(0,s,L"Meeting Audio 0.3.19 | Setup",flags|0x10000);}
 static B writeItem(const W* item,const unsigned char *data,D size){
  add(add(path,stage),item);
  H file=CreateFileW(path,0x40000000,0,0,1,0x80,0);
@@ -51,7 +51,7 @@ static int setup(void){
  add(sys+len,L"\\WindowsPowerShell\\v1.0\\powershell.exe");
  add(base+n,L"\\MeetingAudio");
  add(add(app,base),L"\\App");
- if(msg(L"Install or update Meeting Audio for this Windows account?\n\nSetup installs the broadcast controls, phone player, caption support a Start menu shortcut and an entry in Windows Installed apps.\n\nThe setup wizard downloads missing audio tools separately. Optional speech models are installed only on request.\n\nClose Meeting Audio before continuing. Existing settings and certificates will be kept.",0x41)!=1)return 2;
+ if(msg(L"Install or update Meeting Audio for this Windows account?\n\nSetup installs the broadcast controls, phone player, caption support, a Start menu shortcut and an entry in Windows Installed apps.\n\nThe setup wizard downloads missing audio tools separately. On the first wizard screen, you can also choose to download closed captions (CC) and translation models.\n\nClose Meeting Audio before continuing. Existing settings and certificates will be kept.",0x41)!=1)return 2;
  if(!CreateDirectoryW(base,0)&&GetLastError()!=183)return 1;
  W *p=add(add(stage,base),L"\\Setup-");
  D id=GetCurrentProcessId();
