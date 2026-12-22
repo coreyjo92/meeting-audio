@@ -1,5 +1,15 @@
-MEETING AUDIO 0.3.12  |  Windows 10/11 x64
+MEETING AUDIO 0.3.13  |  Windows 10/11 x64
 ===========================================
+
+SETUP PROGRESS
+--------------
+Windows Setup shows the current component, file count and installation
+folder. After installation, the first-run wizard lists the required tools.
+MediaMTX streams live audio. FFmpeg captures and encodes the audio.
+Node.js runs the listening page. The bar shows progress for the current
+download. If its size is unknown, the window shows MB received instead.
+Checking and extracting files can take a while. Leave the window open.
+If a download fails, retry Install missing tools. Installed tools are reused.
 
 UPDATING AND FIRST SETUP
 ------------------------
@@ -232,7 +242,7 @@ The existing Windows sign-in setting can still start live audio if enabled.
 
 UPDATING AND SETTING UP HTTPS
 -----------------------------
-Close the old panel. Run Meeting-Audio-Setup-0.3.12.exe under the
+Close the old panel. Run Meeting-Audio-Setup-0.3.13.exe under the
 same Windows account as before. Confirm installation to open the panel.
 For a first installation, follow the wizard. Use the same Windows account
 for all future updates. Open Meeting Audio from the Windows Start menu.

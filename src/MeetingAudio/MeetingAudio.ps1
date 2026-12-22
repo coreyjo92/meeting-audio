@@ -8,7 +8,7 @@ $installDir=Join-Path $profileDir 'App'
 $startupPath=Join-Path ([Environment]::GetFolderPath('Startup')) 'Meeting Audio.lnk'
 $ready=Join-Path $installDir 'installed.txt'
 $pending=Join-Path $installDir 'updating.tmp'
-$release='0.3.12'
+$release='0.3.13'
 # Only packaged source and assets are replaced. Never mirror an entire directory.
 $programFiles=@(
 'MeetingAudio.ps1','Panel.ps1','ComputerSound.cs','HttpsPanel.ps1',
@@ -48,7 +48,50 @@ function Test-AppLink($file) {
     $pattern = '(?i)(?:^|\s)-File\s+"?' + [regex]::Escape($expected) + '"?(?:\s+-AutoStart)?\s*$'
     return ($existing.WorkingDirectory -eq $installDir -and $existing.Arguments -match $pattern)
 }
+function Show-InstallProgress([string]$phase,[string]$detail,[int]$completed) {
+    $progressHeading.Text = $phase
+    $progressDetail.Text = $detail
+    $progressBar.Value = $completed
+    $progressPercent.Text = ('{0}%' -f [math]::Floor(100 * $completed / $progressBar.Maximum))
+    $progressWindow.Refresh()
+    [Windows.Forms.Application]::DoEvents()
+}
 function Install-Ma {
+    Add-Type -AssemblyName System.Drawing
+    $progressWindow = New-Object Windows.Forms.Form
+    try {
+        $progressWindow.Text = 'Meeting Audio '+$release+' | Setup'
+        $progressWindow.StartPosition = 'CenterScreen'
+        $progressWindow.FormBorderStyle = 'FixedDialog'
+        $progressWindow.ControlBox = $false
+        $progressWindow.Font = New-Object Drawing.Font('Segoe UI',10)
+        $progressWindow.ClientSize = New-Object Drawing.Size(580,232)
+        $progressWindow.BackColor = [Drawing.Color]::White
+        $progressHeading = New-Object Windows.Forms.Label
+        $progressHeading.SetBounds(24,20,450,39)
+        $progressHeading.Font = New-Object Drawing.Font('Segoe UI Semibold',15)
+        $progressPercent = New-Object Windows.Forms.Label
+        $progressPercent.SetBounds(475,27,80,28)
+        $progressPercent.TextAlign = 'TopRight'
+        $progressBar = New-Object Windows.Forms.ProgressBar
+        $progressBar.SetBounds(25,73,530,18)
+        $progressBar.Maximum = $programFiles.Count + 3
+        $progressDetail = New-Object Windows.Forms.Label
+        $progressDetail.SetBounds(24,107,530,40)
+        $where = New-Object Windows.Forms.Label
+        $where.SetBounds(24,156,530,64)
+        $where.ForeColor = [Drawing.Color]::DimGray
+        $where.Text = "Installing to`r`n"+$installDir
+        foreach ($part in @($progressHeading,$progressPercent,$progressBar,$progressDetail,$where)) { $progressWindow.Controls.Add($part) }
+        $progressWindow.Show()
+        Show-InstallProgress 'Preparing Meeting Audio' 'Checking the installer files and existing settings...' 0
+        Install-ProgramFiles
+        Show-InstallProgress 'Installation complete' 'Opening Meeting Audio from your Windows account...' $progressBar.Maximum
+        $hold = [Diagnostics.Stopwatch]::StartNew()
+        while ($hold.ElapsedMilliseconds -lt 700) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
+    } finally { $progressWindow.Dispose() }
+}
+function Install-ProgramFiles {
     foreach ($item in $programFiles) {
         if (![IO.File]::Exists((Join-Path $PSScriptRoot $item))) { throw 'The installation is incomplete. Download and run the installer again.' }
     }
@@ -66,11 +109,27 @@ function Install-Ma {
     if ($first -and ![IO.File]::Exists((Join-Path $installDir 'settings.json'))) {
         [IO.File]::WriteAllText((Join-Path $installDir 'first-run.pending'),'new')
     }
+    $written = 0
     foreach ($item in $programFiles) {
+        $phase = switch -Regex ($item) {
+            '^player\\' { 'Installing the phone player'; break }
+            'caption|speech' { 'Installing caption support'; break }
+            'https' { 'Installing HTTPS setup'; break }
+            'WifiCard|QrEncoder' { 'Installing QR code tools'; break }
+            'server|ComputerSound|mp3' { 'Installing audio support'; break }
+            'updates' { 'Installing the update checker'; break }
+            'txt$' { 'Installing the guides'; break }
+            default { 'Installing broadcast controls' }
+        }
+        Show-InstallProgress $phase ('File {0} of {1}    {2}' -f ($written+1),$programFiles.Count,$item) ($written+1)
         Copy-MaFile (Join-Path $PSScriptRoot $item) (Join-Path $installDir $item)
+        $written++
     }
+    Show-InstallProgress 'Setting up shortcuts' 'Adding Meeting Audio to the Windows Start menu...' ($written+1)
     Set-MaLink $newMenu $false
     if (Test-AppLink $startupPath) { Set-MaLink $startupPath $true }
+    Show-InstallProgress 'Finishing setup' 'Saving the installed version and checking the launch path...' ($written+2)
+    if (!(Test-Path -LiteralPath (Join-Path $installDir 'Panel.ps1'))) { throw 'The broadcast panel was not installed.' }
     [IO.File]::WriteAllText($ready,$release)
     [IO.File]::Delete($pending)
 }

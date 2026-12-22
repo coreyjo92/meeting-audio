@@ -40,7 +40,7 @@ try {
 } catch { $script:saved = $null }
 
 $form = New-Object Windows.Forms.Form
-$form.Text = 'Meeting Audio 0.3.12 | Broadcast control'
+$form.Text = 'Meeting Audio 0.3.13 | Broadcast control'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = New-Object Drawing.Size(770,650)
 $form.MinimumSize = New-Object Drawing.Size(786,690)
@@ -489,58 +489,88 @@ function SaveSettings {
     }
     Say 'Input and network settings saved.'
 }
-function DownloadZip([string]$uri,[string]$dir,[string]$exeName,[string]$hash) {
-    $temp = Join-Path ([IO.Path]::GetTempPath()) ('MeetingAudio-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $temp | Out-Null
-    try {
-        $file = Join-Path $temp 'download.zip'
-        $oldProgress = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
-        try { Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $file -TimeoutSec 900 } finally { $ProgressPreference = $oldProgress }
-        if ($hash -and ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash)) { throw 'Downloaded ZIP failed its SHA-256 checksum. No tools were installed.' }
-        $unpack = Join-Path $temp 'unpacked'
-        Expand-Archive -LiteralPath $file -DestinationPath $unpack
-        $exe = Get-ChildItem -LiteralPath $unpack -Recurse -File -Filter $exeName | Select-Object -First 1
-        if (-not $exe) { throw "ZIP did not contain $exeName." }
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $dir $exeName) -Force
-        if ($exeName -eq 'mediamtx.exe') {
-            $cfg = Get-ChildItem -LiteralPath $unpack -Recurse -File -Filter 'mediamtx.yml' | Select-Object -First 1
-            if (-not $cfg) { throw 'MediaMTX ZIP did not contain its configuration template.' }
-            Copy-Item -LiteralPath $cfg.FullName -Destination (Join-Path $dir 'mediamtx.yml') -Force
-        }
-    } finally { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
-}
-function InstallTools {
-    if (-not [Environment]::Is64BitOperatingSystem) { throw 'This package requires 64-bit Windows 10 or 11 on an x86-64 PC.' }
-    $script:busy = $true; UpdateUI
-    $form.UseWaitCursor = $true
-    $status.Text = 'Downloading tools (please wait)...'
-    $form.Refresh()
+function Install-ToolFiles {
+    param($report,$tools,$mtx,$baseConfig,$ffmpeg,$nodeExe)
+    $ErrorActionPreference='Stop'
+    $ProgressPreference='SilentlyContinue'
+    function Start-Tool([int]$index) {
+        $report.Action='Checking the available download'
+        $report.Bytes=0L
+        $report.Total=0L
+        $report.Index=$index
+        $report['Status'+$index]='In progress'
+    }
+    function DownloadZip([string]$uri,[string]$dir,[string]$exeName,[string]$hash) {
+        $temp = Join-Path ([IO.Path]::GetTempPath()) ('MeetingAudio-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $temp | Out-Null
+        try {
+            $file = Join-Path $temp 'download.zip'
+            $report.Action='Connecting to the download server'
+            $request=[Net.HttpWebRequest]::Create($uri)
+            $request.UserAgent='MeetingAudioControl/1.0'
+            $request.Timeout=60000
+            $request.ReadWriteTimeout=60000
+            $response=$request.GetResponse()
+            try {
+                if ($response.ResponseUri.Scheme -ne 'https') { throw 'The download requires HTTPS.' }
+                $report.Total=[long]$response.ContentLength
+                $report.Action='Downloading'
+                $stream=$response.GetResponseStream()
+                $output=[IO.File]::Create($file)
+                try {
+                    $chunk=New-Object byte[] 131072
+                    $received=0L
+                    $watch=[Diagnostics.Stopwatch]::StartNew()
+                    while (($length=$stream.Read($chunk,0,$chunk.Length)) -gt 0) {
+                        if ($watch.Elapsed.TotalSeconds -gt 900) { throw 'Download timed out. Please try again.' }
+                        $output.Write($chunk,0,$length)
+                        $received+=$length
+                        $report.Bytes=$received
+                    }
+                    if ($received -eq 0 -or ($report.Total -gt 0 -and $received -ne $report.Total)) { throw 'Incomplete download. Check the network and retry.' }
+                } finally { $output.Dispose(); $stream.Dispose() }
+            } finally { $response.Close() }
+            $report.Action='Checking the downloaded file'
+            if ($hash -and ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash)) { throw 'Downloaded ZIP failed its SHA-256 checksum. No tools were installed.' }
+            $report.Action='Extracting the files'
+            $unpack = Join-Path $temp 'unpacked'
+            Expand-Archive -LiteralPath $file -DestinationPath $unpack
+            $exe = Get-ChildItem -LiteralPath $unpack -Recurse -File -Filter $exeName | Select-Object -First 1
+            if (-not $exe) { throw "ZIP did not contain $exeName." }
+            $report.Action='Installing the tool'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $dir $exeName) -Force
+            if ($exeName -eq 'mediamtx.exe') {
+                $cfg = Get-ChildItem -LiteralPath $unpack -Recurse -File -Filter 'mediamtx.yml' | Select-Object -First 1
+                if (-not $cfg) { throw 'MediaMTX ZIP did not contain its configuration template.' }
+                Copy-Item -LiteralPath $cfg.FullName -Destination (Join-Path $dir 'mediamtx.yml') -Force
+            }
+        } finally { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         if (-not ((Test-Path $mtx) -and (Test-Path $baseConfig))) {
-            Say 'Downloading MediaMTX v1.22.1 from its official GitHub release.'
-            $form.Refresh()
+            Start-Tool 0
             $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/bluenviron/mediamtx/releases/tags/v1.22.1' -UserAgent 'MeetingAudioControl/1.0' -TimeoutSec 60
             $asset = $release.assets | Where-Object name -eq 'mediamtx_v1.22.1_windows_amd64.zip' | Select-Object -First 1
             if (-not $asset) { throw 'The official MediaMTX Windows x64 asset was not found.' }
             $hash = if ($asset.digest -match '^sha256:([0-9a-fA-F]{64})$') { $Matches[1] } else { '' }
-            if (-not $hash) { Say 'GitHub did not supply an asset digest; using its official HTTPS release URL.' }
+            if (-not $hash) { $report.Warning='No MediaMTX checksum supplied by GitHub. Used the official HTTPS URL.' }
             DownloadZip $asset.browser_download_url (Join-Path $tools 'mediamtx') 'mediamtx.exe' $hash
+            $report.Status0='Installed'
         }
         if (-not (Test-Path $ffmpeg)) {
-            Say 'Downloading FFmpeg Essentials (~100 MB); this can take several minutes.'
-            $form.Refresh()
+            Start-Tool 1
             $uri = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
             $checksum = (Invoke-WebRequest -UseBasicParsing -Uri ($uri + '.sha256') -TimeoutSec 60).Content
             if ($checksum -is [byte[]]) { $checksum = [Text.Encoding]::ASCII.GetString($checksum) }
             if ($checksum -notmatch '[0-9a-fA-F]{64}') { throw 'FFmpeg checksum was not available.' }
             $hash = $Matches[0]
             DownloadZip $uri (Join-Path $tools 'ffmpeg') 'ffmpeg.exe' $hash
+            $report.Status1='Installed'
         }
         if (-not (Test-Path $nodeExe)) {
-            Say 'Downloading the portable Node.js 24 player runtime from nodejs.org.'
-            $form.Refresh()
+            Start-Tool 2
             $nodeBase = 'https://nodejs.org/dist/latest-v24.x/'
             $manifest = (Invoke-WebRequest -UseBasicParsing -Uri ($nodeBase + 'SHASUMS256.txt') -TimeoutSec 60).Content
             if ($manifest -is [byte[]]) { $manifest = [Text.Encoding]::ASCII.GetString($manifest) }
@@ -548,11 +578,97 @@ function InstallTools {
             $nodeHash = $Matches[1]
             $nodeUri = 'https://nodejs.org/dist/' + $Matches[3] + '/' + $Matches[2]
             DownloadZip $nodeUri (Join-Path $tools 'node') 'node.exe' $nodeHash
+            $report.Status2='Installed'
         }
+        $report.Action='Complete'
+    } catch { $report.Failure=$_.Exception.Message }
+}
+function InstallTools {
+    if (-not [Environment]::Is64BitOperatingSystem) { throw 'Meeting Audio requires 64-bit Windows.' }
+    $script:busy=$true
+    UpdateUI
+    $worker=[System.Management.Automation.PowerShell]::Create()
+    $dialog=New-Object Windows.Forms.Form
+    $surface=$dialog
+    $report=[hashtable]::Synchronized(@{Index=-1;Bytes=0L;Total=0L;Action='Preparing downloads';Failure='';Warning=''})
+    $names=@('MediaMTX','FFmpeg','Node.js')
+    $roles=@('Streams live audio','Captures and encodes sound','Runs the phone listening page')
+    $present=@(((Test-Path $mtx) -and (Test-Path $baseConfig)),(Test-Path $ffmpeg),(Test-Path $nodeExe))
+    $states=@()
+    $wasMonitoring=$monitor.Enabled
+    $monitor.Stop()
+    try {
+        $dialog.Text='Meeting Audio | Required tools'
+        $dialog.StartPosition='CenterParent'
+        $dialog.Font=$form.Font
+        $dialog.BackColor=[Drawing.Color]::White
+        $dialog.FormBorderStyle='FixedDialog'
+        $dialog.ControlBox=$false
+        $dialog.ClientSize=New-Object Drawing.Size(624,383)
+        $headingLabel=Label 'Installing audio tools' 24 19 575 40
+        $headingLabel.Font=New-Object Drawing.Font('Segoe UI Semibold',16)
+        for ($i=0;$i -lt 3;$i++) {
+            $y=76+($i*43)
+            $null=Label $names[$i] 24 $y 116 32
+            $null=Label $roles[$i] 146 $y 298 32
+            $report['Status'+$i]=if ($present[$i]) { 'Already installed' } else { 'Waiting' }
+            $states += (Label ($report['Status'+$i]) 445 $y 165 32)
+        }
+        $activity=Label 'Preparing downloads' 24 216 575 30
+        $progress=New-Object Windows.Forms.ProgressBar
+        $progress.SetBounds(24,254,574,18)
+        $dialog.Controls.Add($progress)
+        $detail=Label 'Keep this window open while the tools are installed.' 24 291 575 68
+        $dialog.Add_FormClosing({param($sender,$eventArgs) if ($sender.Tag -eq 'working') { $eventArgs.Cancel=$true }})
+        $dialog.Tag='working'
+        $form.Enabled=$false
+        $dialog.Show($form)
+        $dialog.Refresh()
+        [void]$worker.AddScript(${function:Install-ToolFiles}.ToString()).AddArgument($report).AddArgument($tools).AddArgument($mtx).AddArgument($baseConfig).AddArgument($ffmpeg).AddArgument($nodeExe)
+        $handle=$worker.BeginInvoke()
+        $previous=''
+        do {
+            for ($i=0;$i -lt 3;$i++) { $states[$i].Text=$report['Status'+$i] }
+            $idx=$report.Index
+            $step=$report.Action
+            $activity.Text=if ($idx -lt 0) { $step } else { $names[$idx]+'  -  '+$step }
+            if ($previous -ne $activity.Text) { $previous=$activity.Text; Say $previous }
+            $total=[long]$report.Total
+            $bytes=[long]$report.Bytes
+            if ($step -eq 'Downloading' -and $total -gt 0) {
+                $pct=[int][Math]::Floor([Math]::Min(100.0,100.0*$bytes/$total))
+                $progress.Style='Continuous'
+                $progress.Value=$pct
+                $detail.Text=('{0}%    {1:N1} of {2:N1} MB downloaded' -f $pct,($bytes/1MB),($total/1MB))
+            } else {
+                $progress.Style='Marquee'
+                $detail.Text=if ($step -eq 'Downloading') { '{0:N1} MB downloaded. Total size unavailable.' -f ($bytes/1MB) } else { 'Keep this window open. Installed tools are reused.' }
+            }
+            [Windows.Forms.Application]::DoEvents()
+        } while (-not $handle.AsyncWaitHandle.WaitOne(100))
+        [void]$worker.EndInvoke($handle)
+        if ($report.Warning) { Say $report.Warning }
+        if ($report.Failure) { throw ($names[$report.Index]+' - '+$report.Action+' - '+$report.Failure) }
+        if ($worker.HadErrors) { throw $worker.Streams.Error[0].Exception.Message }
+        if (!(Test-Path $mtx) -or !(Test-Path $baseConfig) -or !(Test-Path $ffmpeg) -or !(Test-Path $nodeExe)) { throw 'Installation incomplete. Retry Install missing tools.' }
+        for ($i=0;$i -lt 3;$i++) { $states[$i].Text=$report['Status'+$i] }
+        $progress.Style='Continuous'
+        $progress.Value=100
+        $headingLabel.Text='Audio tools ready'
+        $activity.Text='Checking available audio inputs...'
+        $detail.Text='Windows and Zoom audio settings are unchanged.'
+        $dialog.Refresh()
         Say 'Tools installed. No Windows audio or Zoom settings were changed.'
         RefreshInputs
     } finally {
-        $script:busy = $false; $form.UseWaitCursor = $false; $status.Text = 'Stopped'; UpdateUI
+        $dialog.Tag=$null
+        $form.Enabled=$true
+        $dialog.Dispose()
+        $worker.Dispose()
+        $script:busy=$false
+        $status.Text='Stopped'
+        if ($wasMonitoring) { $monitor.Start() }
+        UpdateUI
     }
 }
 function WriteConfig([string]$ip) {
@@ -976,7 +1092,7 @@ function Show-Step([int]$number) {
             Move-ToStep $toolsLabel 24 252
             if ($install.Enabled) {
                 $stepNext.Text = 'Install and continue'
-                $stepNote.Text = 'The first download needs internet access and may take several minutes. Installed tools are reused.'
+                $stepNote.Text = 'MediaMTX streams audio, FFmpeg captures sound and Node.js serves the listening page. Downloads require internet and can take several minutes.'
             } else { $stepNote.Text = 'Your tools are already installed. Continue to check the audio input.' }
         }
         2 {
@@ -1044,7 +1160,7 @@ $stepNext.Add_Click({
         if ($script:stepNumber -eq 1 -and $install.Enabled) {
             $stepNote.Text = 'Installing tools. Please keep this window open.'
             $wizard.Refresh()
-            try { InstallTools } finally { $stepNote.Text = 'If installation failed, check your connection and try again.' }
+            try { InstallTools } catch { $stepNote.Text = 'Check your connection and try again. Installed tools will be reused.'; throw }
             if ($install.Enabled) { return }
         }
         if ($script:stepNumber -eq 3) {
@@ -1111,7 +1227,7 @@ function Show-Updates {
         $window.FormBorderStyle = 'FixedDialog'
         $window.MaximizeBox = $false
         $window.Font = $form.Font
-        $null = Label 'Installed version 0.3.12' 22 16 565 30
+        $null = Label 'Installed version 0.3.13' 22 16 565 30
         $sourceLink = Button 'GitHub releases' 407 49 180 35
         $sourceLink.Add_Click({ Safe { Start-Process 'https://github.com/coreyjo92/meeting-audio/releases' } })
         $channelBox = Combo 22 53 362
