@@ -11,7 +11,7 @@ function run(exe,args,pipe=false){
  });
 }
 async function get(url){
- const r=await fetch(url,{headers:{'User-Agent':'MeetingAudio/0.3.13'},signal:AbortSignal.timeout(240000)});
+ const r=await fetch(url,{headers:{'User-Agent':'MeetingAudio/0.3.17'},signal:AbortSignal.timeout(240000)});
  if(!r.ok)throw Error('Download failed');return r;
 }
 async function install(){

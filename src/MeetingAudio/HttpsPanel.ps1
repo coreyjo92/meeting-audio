@@ -109,6 +109,7 @@ function Check-Renewal {
 }
 function Show-TokenGuide($ownerWindow) {
     $helpWindow = New-Object Windows.Forms.Form
+    $helpWindow.Icon = $form.Icon
     try {
         $helpWindow.Text = 'Meeting Audio | Create a Cloudflare API token'
         $helpWindow.Font = $form.Font
@@ -171,6 +172,7 @@ DNS Edit allows changes to all DNS records in the selected zone. A dedicated dom
 function Show-PlayerSettings {
     $script:setupOpen = $true
     $dlg = New-Object Windows.Forms.Form
+    $dlg.Icon = $form.Icon
     try {
         $dlg.Text = 'Meeting Audio | PWA / HTTPS'
         $dlg.StartPosition = 'CenterParent'
@@ -226,6 +228,14 @@ function Show-PlayerSettings {
                 if ($current) { $note.Text = 'Last setup used '+$current.IP+'. Certificate expires '+$current.Expires.ToString('yyyy-MM-dd')+' UTC.' }
             } catch { $note.Text = 'Could not read the certificate. Run setup to repair it.' }
         }
+        $httpsBusy = Add-Field ProgressBar '' 21 457 405 16
+        $httpsBusy.Style = 'Marquee'
+        $httpsBusy.MarqueeAnimationSpeed = 0
+        $httpsBusy.AccessibleName = 'HTTPS setup in progress'
+        $httpsBusy.Visible = $false
+        $httpsElapsed = Add-Field Label '' 430 451 156 28
+        $httpsElapsed.TextAlign = 'MiddleRight'
+        $httpsElapsed.Visible = $false
         $checkButton = Add-Field Button 'Check setup' 20 490 119 45
         $checkButton.Enabled = [bool]$ip
         $go = Add-Field Button 'Set up HTTPS' 144 490 125 45
@@ -258,11 +268,29 @@ function Show-PlayerSettings {
                 $dlg.Tag = 'working'
                 foreach ($c in @($go,$checkButton,$manual,$cancel,$agree,$emailField,$tokenField,$hostField)) { $c.Enabled=$false }
                 $jobMode = if ($checking) { 'check' } else { 'setup' }
-                $note.Text = if ($checking) { 'Checking this PC, DNS and certificate service access. No changes will be made.' } else { 'Requesting HTTPS. Allow 90 seconds for DNS after the challenge is added. Keep this window open for a few minutes.' }
-                $dlg.Refresh()
-                $task = Begin-CertJob $credentials $jobMode $ip
-                while (-not $task.Proc.WaitForExit(100)) { [Windows.Forms.Application]::DoEvents() }
-                $answer = Complete-CertJob $task
+                $note.Height = 44
+                $note.Text = if ($checking) { 'Checking this PC, DNS and certificate service access. No changes will be made.' } else { 'Setting up HTTPS. DNS verification can take several minutes. Please keep this window open.' }
+                try {
+                    $httpsElapsed.Text = 'Elapsed 0:00'
+                    $httpsElapsed.Visible = $true
+                    $httpsBusy.Visible = $true
+                    $httpsBusy.MarqueeAnimationSpeed = 30
+                    $dlg.Refresh()
+                    $httpsClock = [Diagnostics.Stopwatch]::StartNew()
+                    $task = Begin-CertJob $credentials $jobMode $ip
+                    while (-not $task.Proc.WaitForExit(80)) {
+                        $duration = $httpsClock.Elapsed
+                        $httpsElapsed.Text = 'Elapsed {0}:{1:00}' -f [math]::Floor($duration.TotalMinutes),$duration.Seconds
+                        [Windows.Forms.Application]::DoEvents()
+                    }
+                    $answer = Complete-CertJob $task
+                } finally {
+                    $httpsBusy.MarqueeAnimationSpeed = 0
+                    $httpsBusy.Visible = $false
+                    $httpsElapsed.Visible = $false
+                    $note.Height = 67
+                    $dlg.Refresh()
+                }
                 if ($checking) {
                     $note.Text = $answer.message
                     [void][Windows.Forms.MessageBox]::Show($dlg,$answer.message,'Setup check','OK','Information')

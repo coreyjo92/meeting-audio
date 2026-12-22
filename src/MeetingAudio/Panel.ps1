@@ -40,7 +40,8 @@ try {
 } catch { $script:saved = $null }
 
 $form = New-Object Windows.Forms.Form
-$form.Text = 'Meeting Audio 0.3.13 | Broadcast control'
+try { $form.Icon = [Drawing.Icon]::new((Join-Path $root 'MeetingAudio.ico'),32,32) } catch {}
+$form.Text = 'Meeting Audio 0.3.17 | Broadcast control'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = New-Object Drawing.Size(770,650)
 $form.MinimumSize = New-Object Drawing.Size(786,690)
@@ -88,7 +89,7 @@ $surface = $homeTab
 $status = Label 'Stopped' 24 20 682 34
 $status.Font = New-Object Drawing.Font('Segoe UI Semibold',14)
 $desc = Label '' 24 58 682 30
-$null = Label 'Mixer or microphone input' 24 100 660 24
+$null = Label 'Audio input' 24 100 660 24
 $audio = Combo 24 132 513
 $refresh = Button 'Refresh inputs' 550 129 156 34
 $checkLevel = Button 'Check level' 24 179 145 38
@@ -162,27 +163,35 @@ $log.BackColor = [Drawing.Color]::FromArgb(246,248,250)
 function Say([string]$s) {
     $log.AppendText(('[{0:HH:mm:ss}] {1}' -f (Get-Date),$s) + [Environment]::NewLine)
 }
+# The last dropdown item is a session-only choice, never a DirectShow device.
+function Test-ComputerInput {
+    return ($audio.SelectedIndex -ge 0 -and $audio.SelectedIndex -eq $script:devices.Count)
+}
 function UpdateUI {
+    $testInput = Test-ComputerInput
+    $start.Text = if ($testInput) { 'Start computer sound test' } else { 'Start live audio' }
     $installed = (Test-Path $ffmpeg) -and (Test-Path $mtx) -and (Test-Path $baseConfig) -and (Test-Path $nodeExe)
     $running = ($null -ne $script:server)
     $zoom.Enabled = (-not $running) -and (-not $busy)
     $gain.Enabled = $zoom.Checked -and (-not $busy) -and ((-not $running) -or ($null -ne $script:zoomFeed))
     $toolsLabel.Text = if ($installed) {'MediaMTX, FFmpeg and the player runtime are ready.'} else {'Install the missing streaming tools to begin.'}
-    $checkLevel.Enabled = (-not $busy) -and (-not $running) -and (Test-Path $ffmpeg) -and ($audio.SelectedIndex -ge 0)
+    $checkLevel.Enabled = (-not $testInput) -and (-not $busy) -and (-not $running) -and (Test-Path $ffmpeg) -and ($audio.SelectedIndex -ge 0)
     $desc.Text = if ($running) { 'Use a phone on the Kingdom Hall network to check playback.' }
+        elseif ($testInput) { 'Test only. All Windows sounds, including notifications, will be shared.' }
         elseif ($zoom.Checked) { 'Zoom audio selected. Open the Zoom desktop meeting before starting.' }
         elseif (-not $installed) { 'First time here? Open Settings and choose Install missing tools.' }
         elseif ($network.SelectedIndex -lt 0) { 'Choose your network in Settings.' }
         elseif ($audio.SelectedIndex -lt 0) { 'Select an input below, then check its level while someone speaks.' }
         else { 'When the congregation is ready, select Start live audio.' }
     if (-not $running -and -not $script:probe) { $levelText.Text = 'Check the input before going live.' }
+    if ($testInput -and -not $running) { $levelText.Text = 'Play sound on this PC and listen on a separate phone.' }
     if ($running) { $levelText.Text = 'Stop the broadcast to check the input again.' }
     $install.Enabled = (-not $busy) -and (-not $running) -and (-not $installed)
     $refresh.Enabled = (-not $busy) -and (-not $running) -and (Test-Path $ffmpeg)
     $netRefresh.Enabled = (-not $busy) -and (-not $running)
     $audio.Enabled = (-not $busy) -and (-not $running)
     $network.Enabled = (-not $busy) -and (-not $running)
-    $auto.Enabled = (-not $busy) -and (-not $running)
+    $auto.Enabled = (-not $testInput) -and (-not $busy) -and (-not $running)
     $fastCapture.Enabled = (-not $busy) -and (-not $running)
     $save.Enabled = (-not $busy) -and (-not $running)
     $start.Enabled = (-not $busy) -and $installed -and (-not $running) -and ($audio.SelectedIndex -ge 0) -and ($network.SelectedIndex -ge 0)
@@ -220,6 +229,7 @@ function ShowListeningQr {
     } finally { $graphics.Dispose() }
 
     $dialog = New-Object Windows.Forms.Form
+    $dialog.Icon = $form.Icon
     $dialog.Text = 'Congregation listening QR code'
     $dialog.StartPosition = 'CenterParent'
     $dialog.ClientSize = New-Object Drawing.Size(570,575)
@@ -317,7 +327,8 @@ function Launch([string]$exe,[string[]]$arguments,[string]$name) {
 function RefreshInputs {
     StopLevel
     if (-not (Test-Path $ffmpeg)) { return }
-    $previous = if ($audio.SelectedIndex -ge 0) { DeviceKey $devices[$audio.SelectedIndex] } elseif ($saved) { [string]$saved.AudioId } else { '' }
+    $wasTest = Test-ComputerInput
+    $previous = if ($wasTest) { '' } elseif ($audio.SelectedIndex -ge 0) { DeviceKey $devices[$audio.SelectedIndex] } elseif ($saved) { [string]$saved.AudioId } else { '' }
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $ffmpeg
     $psi.Arguments = '-hide_banner -list_devices true -f dshow -i dummy'
@@ -344,6 +355,8 @@ function RefreshInputs {
     for ($i=0;$i -lt $devices.Count;$i++) {
         if ((DeviceKey $devices[$i]) -eq $previous) { $audio.SelectedIndex = $i; break }
     }
+    [void]$audio.Items.Add('Computer sounds (test)')
+    if ($wasTest) { $audio.SelectedIndex=$devices.Count }
     Say ("Found {0} audio input(s). Choose the mixer feed with all speakers." -f $devices.Count)
     UpdateUI
 }
@@ -417,6 +430,7 @@ function Confirm-PlayerDomain([string]$value) {
 }
 function Show-ManualSettings {
     $dlg = New-Object Windows.Forms.Form
+    $dlg.Icon = $form.Icon
     $dlg.Text = 'Meeting Audio | PWA settings'
     $dlg.ClientSize = New-Object Drawing.Size(570,298)
     $dlg.StartPosition = 'CenterParent'
@@ -465,20 +479,26 @@ function Show-ManualSettings {
     } finally { $dlg.Dispose() }
 }
 function SaveSettings {
+    $testInput = Test-ComputerInput
+    if ($testInput) { $auto.Checked = Test-Path -LiteralPath $shortcut }
     if (-not $auto.Checked -and (Test-Path -LiteralPath $shortcut)) {
         Remove-Item -LiteralPath $shortcut
         Say 'Automatic startup disabled.'
     }
     if ($audio.SelectedIndex -lt 0 -or $network.SelectedIndex -lt 0) { throw 'Select both an audio input and a network address before saving.' }
-    $d = $devices[$audio.SelectedIndex]
+    $d = if ($testInput) {
+        [pscustomobject]@{Id=[string]$saved.AudioId;Name=[string]$saved.AudioName}
+    } else { $devices[$audio.SelectedIndex] }
     $n = $networks[$network.SelectedIndex]
     $script:saved = [pscustomobject]@{ AudioId=$d.Id; AudioName=$d.Name; Adapter=$n.Name; IP=$n.IP; ZoomVolume=$gain.Value; FastCapture=$fastCapture.Checked }
     $saved | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
+    if ($testInput) { Say 'Settings saved. Computer sound is temporary. The saved mixer input is unchanged.'; return }
     if ($auto.Checked) {
         $shell = New-Object -ComObject WScript.Shell
         $link = $shell.CreateShortcut($shortcut)
         $link.TargetPath = Join-Path $PSHOME 'powershell.exe'
         $link.Arguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ' + (QuoteArg (Join-Path $root 'MeetingAudio.ps1')) + ' -AutoStart'
+        $link.IconLocation = (Join-Path $root 'MeetingAudio.ico')+',0'
         $link.WorkingDirectory = $root
         $link.Description = 'Start Meeting Audio when this Windows account signs in'
         $link.Save()
@@ -589,6 +609,7 @@ function InstallTools {
     UpdateUI
     $worker=[System.Management.Automation.PowerShell]::Create()
     $dialog=New-Object Windows.Forms.Form
+    $dialog.Icon = $form.Icon
     $surface=$dialog
     $report=[hashtable]::Synchronized(@{Index=-1;Bytes=0L;Total=0L;Action='Preparing downloads';Failure='';Warning=''})
     $names=@('MediaMTX','FFmpeg','Node.js')
@@ -790,7 +811,7 @@ function StartBroadcast([ValidateSet('Live','Tone','File','PC')][string]$SourceK
     $tabs.SelectedTab = $homeTab
     if ($script:needsDomainSetup) { throw 'Open Settings > PWA / HTTPS to configure your domain or choose Manual setup first.' }
     if ($network.SelectedIndex -lt 0) { throw 'Select the network interface connected to the Kingdom Hall Wi-Fi.' }
-    if ($SourceKind -eq 'Live' -and $audio.SelectedIndex -lt 0) { throw 'Choose the mixer microphone / line-in input.' }
+    if ($SourceKind -eq 'Live' -and ($audio.SelectedIndex -lt 0 -or (Test-ComputerInput))) { throw 'Choose the mixer microphone / line-in input.' }
     if (-not (Test-Path $ffmpeg) -or -not (Test-Path $mtx) -or -not (Test-Path $nodeExe)) { throw 'Install the tools first.' }
     $useZoom = ($SourceKind -eq 'Live' -and $zoom.Checked)
     if ($useZoom) {
@@ -902,6 +923,7 @@ function StopLevel {
     $levelText.Text = 'Check the input before going live.'
 }
 function StartLevel {
+    if (Test-ComputerInput) { return }
     if ($server -or $busy -or $audio.SelectedIndex -lt 0) { return }
     $info = New-Object Diagnostics.ProcessStartInfo
     $info.FileName = $ffmpeg
@@ -950,13 +972,17 @@ $gain.Add_ValueChanged({
 $install.Add_Click({ Safe { InstallTools } })
 $refresh.Add_Click({ Safe { RefreshInputs } })
 $netRefresh.Add_Click({ Safe { RefreshNetwork } })
-$audio.Add_SelectedIndexChanged({ StopLevel; UpdateUI })
+$audio.Add_SelectedIndexChanged({
+    StopLevel
+    if (Test-ComputerInput) { $auto.Checked = Test-Path -LiteralPath $shortcut }
+    UpdateUI
+})
 $network.Add_SelectedIndexChanged({
     if (-not $script:server) { Close-ListenerPage }
     SetLink
 })
 $save.Add_Click({ Safe { SaveSettings } })
-$start.Add_Click({ Safe { StartBroadcast } })
+$start.Add_Click({ Safe { if (Test-ComputerInput) { Confirm-ComputerTest } else { StartBroadcast } } })
 $testMenu = New-Object Windows.Forms.ContextMenuStrip
 $fileChoice = $testMenu.Items.Add('Play an audio file on repeat...')
 $pcChoice = $testMenu.Items.Add('Share this computer''s sound...')
@@ -974,14 +1000,13 @@ $fileChoice.Add_Click({
         } finally { $filePicker.Dispose() }
     }
 })
-$pcChoice.Add_Click({
-    Safe {
+function Confirm-ComputerTest {
         $warning = 'Everyone with access to the listening link can hear the default Windows audio output, including Zoom, notifications and other apps. Close private audio and play the listening link only on a separate phone to avoid feedback. Share PC sound until you click Stop?'
         if ([Windows.Forms.MessageBox]::Show($form,$warning,'Share computer sound','YesNo','Warning','Button2') -eq [Windows.Forms.DialogResult]::Yes) {
             StartBroadcast -SourceKind PC
         }
-    }
-})
+}
+$pcChoice.Add_Click({ Safe { Confirm-ComputerTest } })
 $toneChoice.Add_Click({ Safe { StartBroadcast -SourceKind Tone } })
 $tone.Add_Click({ $testMenu.Show($tone,0,$tone.Height) })
 $stop.Add_Click({ StopBroadcast; Say 'Broadcast stopped.' })
@@ -1096,14 +1121,14 @@ function Show-Step([int]$number) {
             } else { $stepNote.Text = 'Your tools are already installed. Continue to check the audio input.' }
         }
         2 {
-            $stepHeading.Text = 'Choose the mixer input'
+            $stepHeading.Text = 'Choose the audio input'
             $stepHelp.Text = 'Select the input connected to your mixer. Click Check level and ask someone to speak. The green line should move with their voice.'
             Move-ToStep $audio 24 238
             Move-ToStep $refresh 550 235
             Move-ToStep $checkLevel 24 299
             Move-ToStep $meter 185 305
             Move-ToStep $levelText 183 319
-            $stepNote.Text = 'No mixer connected yet? You can finish the other steps and select an input on the Meeting tab later.'
+            $stepNote.Text = 'No mixer connected? Choose Computer sounds (test) to try playback on a phone after setup.'
         }
         3 {
             $stepHeading.Text = 'Choose the Kingdom Hall network'
@@ -1113,6 +1138,7 @@ function Show-Step([int]$number) {
             Move-ToStep $auto 24 299
             $stepNext.Text = 'Save and continue'
             $stepNote.Text = 'This saves the input, network and startup choice. Without an input, select one later and save it in Settings.'
+            if (Test-ComputerInput) { $stepNote.Text = 'Computer sounds are for manual testing only. The saved mixer and automatic start settings stay unchanged.' }
         }
         4 {
             $stepHeading.Text = 'Choose a listening link'
@@ -1135,6 +1161,7 @@ function Show-Step([int]$number) {
             Move-ToStep $qr 24 292
             $stepNote.Text = $hint.Text
             if ($audio.SelectedIndex -lt 0) { $stepNote.Text = 'Before broadcasting, select the mixer input and save your settings.' }
+            if (Test-ComputerInput) { $stepHelp.Text='Scan the QR code on a phone connected to this network. Click Finish, then Start computer sound test. Play audio on the computer and listen on the phone.' }
             if ($pageError) { $stepNote.Text = $pageError; $qr.Enabled = $false }
             $stepNext.Text = 'Finish'
         }
@@ -1218,6 +1245,7 @@ function Finish-ReleaseCheck($task) {
 function Show-Updates {
     if ($server -or $busy -or $renewJob) { throw 'Stop live audio and wait for setup to finish first.' }
     $window = New-Object Windows.Forms.Form
+    $window.Icon = $form.Icon
     $surface = $window
     try {
         $window.Text = 'Meeting Audio | Updates'
@@ -1227,7 +1255,7 @@ function Show-Updates {
         $window.FormBorderStyle = 'FixedDialog'
         $window.MaximizeBox = $false
         $window.Font = $form.Font
-        $null = Label 'Installed version 0.3.13' 22 16 565 30
+        $null = Label 'Installed version 0.3.17' 22 16 565 30
         $sourceLink = Button 'GitHub releases' 407 49 180 35
         $sourceLink.Add_Click({ Safe { Start-Process 'https://github.com/coreyjo92/meeting-audio/releases' } })
         $channelBox = Combo 22 53 362
@@ -1380,7 +1408,7 @@ $form.Add_Shown({
             Start-Sleep -Seconds 4
             try { RefreshNetwork; RefreshInputs; SetLink } catch { Say $_.Exception.Message }
         }
-        if ($saved -and $audio.SelectedIndex -ge 0 -and $network.SelectedIndex -ge 0 -and (Test-Path $shortcut) -and (Test-Path $ffmpeg) -and (Test-Path $mtx) -and (Test-Path $nodeExe)) {
+        if ($saved -and -not (Test-ComputerInput) -and $audio.SelectedIndex -ge 0 -and $network.SelectedIndex -ge 0 -and (Test-Path $shortcut) -and (Test-Path $ffmpeg) -and (Test-Path $mtx) -and (Test-Path $nodeExe)) {
             Safe { StartBroadcast }
         } else {
             $status.Text = 'Automatic start skipped - check saved input and network.'

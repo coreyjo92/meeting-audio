@@ -31,6 +31,7 @@ $script:captionOut = Join-Path $logs 'speech-setup.log'
 $script:captionErr = Join-Path $logs 'speech-setup.err.log'
 function Show-Captions {
     $win = New-Object Windows.Forms.Form
+    $win.Icon = $form.Icon
     $win.Text = 'Meeting Audio | Live captions and translation'
     $win.StartPosition = 'CenterParent'
     $win.AutoScroll=$true

@@ -1,4 +1,4 @@
-MEETING AUDIO 0.3.13  |  Windows 10/11 x64
+MEETING AUDIO 0.3.17  |  Windows 10/11 x64
 ===========================================
 
 SETUP PROGRESS
@@ -242,7 +242,7 @@ The existing Windows sign-in setting can still start live audio if enabled.
 
 UPDATING AND SETTING UP HTTPS
 -----------------------------
-Close the old panel. Run Meeting-Audio-Setup-0.3.13.exe under the
+Close the old panel. Run Meeting-Audio-Setup-0.3.17.exe under the
 same Windows account as before. Confirm installation to open the panel.
 For a first installation, follow the wizard. Use the same Windows account
 for all future updates. Open Meeting Audio from the Windows Start menu.
@@ -439,3 +439,20 @@ The launcher runs the bundled PowerShell script with a process-only execution
 policy setting. It does not change the machine policy. Review the source and
 consult your administrator if application policies restrict it. The installer
 uses portable tools in the application folder. Keep them up to date.
+
+UNINSTALL ON WINDOWS
+Close Meeting Audio and open Add or remove programs. Find Meeting Audio and
+choose Uninstall. Install or update to 0.3.14 or later to register this entry
+for your Windows account. Leave the box checked to keep settings, TLS certificates
+and saved Cloudflare credentials. Uncheck it and confirm again to erase
+those files for all local Meeting Audio domains. Cancel stops removal.
+Both choices remove the program, its shortcuts, downloaded tools, logs,
+cached updates and speech models. A reinstall requires downloading tools again.
+Cloudflare records, API token validity, phone installations and copies of the
+installer you downloaded yourself are unchanged.
+
+COMPUTER SOUNDS (TEST)
+Choose Computer sounds (test) in Audio input. Press Start computer sound test
+and confirm to share all default Windows output including notifications.
+Listen on a separate phone to avoid feedback. Press Stop when done.
+The test is temporary and never replaces your saved mixer for automatic start.

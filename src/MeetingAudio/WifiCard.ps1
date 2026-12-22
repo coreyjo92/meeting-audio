@@ -47,6 +47,7 @@ function Save-WifiSheet($wifiRows,$pageRows,$link,$destination) {
 
 function Show-WifiCard($owner,[string]$link) {
     $cardForm=New-Object Windows.Forms.Form
+    $cardForm.Icon = $form.Icon
     $cardForm.Text='Meeting Audio | Wi-Fi and listening card'
     $cardForm.Font=$owner.Font
     $cardForm.StartPosition='CenterParent'
