@@ -1,9 +1,12 @@
-import re,subprocess,struct,io
+import sys,re,subprocess,struct,io
 from pathlib import Path
 from PIL import Image
 root=Path('../src/MeetingAudio')
-items=re.findall("'([^']+)'",(root/'MeetingAudio.ps1').read_text().split('$programFiles=@(')[1].split(')')[0])
-assert {i.replace('\\','/') for i in items}=={str(f.relative_to(root)) for f in root.rglob('*') if f.is_file()}
+launcher='--launcher' in sys.argv
+if not launcher:
+ subprocess.run([sys.executable,'build.py','--launcher'],check=True)
+items=[] if launcher else re.findall("'([^']+)'",(root/'MeetingAudio.ps1').read_text().split('$programFiles=@(')[1].split(')')[0])
+if not launcher: assert {i.replace('\\','/') for i in items}=={str(f.relative_to(root)) for f in root.rglob('*') if f.is_file()}
 names=[];asm=['.section .rdata,"a"']; hdr='';unpack='static int unpack(void){\n';clean='static void clean(void){\n'
 for i,f in enumerate(items):
  p=root/f.replace('\\','/')
@@ -14,6 +17,7 @@ for i,f in enumerate(items):
  clean+=f' eraseItem({name});\n'
 Path('files.h').write_text(hdr+unpack+' return 1;}\n'+clean+'}\n')
 imports={'KERNEL32.dll':'GetEnvironmentVariableW GetSystemDirectoryW GetCurrentProcessId GetLastError CreateDirectoryW DeleteFileW RemoveDirectoryW CloseHandle CreateFileW WriteFile CreateProcessW GetExitCodeProcess WaitForSingleObject ExitProcess'.split(),'USER32.dll':['MessageBoxW']}
+if launcher: imports['KERNEL32.dll'].append('GetCommandLineW')
 pack=lambda fmt,*data:struct.pack('<'+fmt,*data)
 w=lambda s:(s+'\0').encode('utf-16le')
 pad=lambda b:b+b'\0'*(-len(b)%4)
@@ -21,15 +25,17 @@ def block(key,val=b'',children=b'',typ=1):
  b=pad(pack('HHH',0,len(val)//(2 if typ else 1),typ)+w(key))+val
  if children:b=pad(b)+children
  return pack('H',len(b))+b[2:]
-strings=dict(FileDescription='Meeting Audio Setup',FileVersion='0.3.19.0',ProductName='Meeting Audio',ProductVersion='0.3.19',OriginalFilename='Meeting-Audio-Setup-0.3.19.exe')
+strings=dict(FileDescription='Meeting Audio Setup',FileVersion='0.3.20.0',ProductName='Meeting Audio',ProductVersion='0.3.20',OriginalFilename='Meeting-Audio-Setup-0.3.20.exe')
+if launcher: strings.update(FileDescription='Meeting Audio',OriginalFilename='MeetingAudio.exe')
 st=block('StringFileInfo',children=block('040904B0',children=b''.join(pad(block(k,w(v))) for k,v in strings.items())))
 var=block('VarFileInfo',children=block('Translation',pack('HH',1033,1200),typ=0))
-version=block('VS_VERSION_INFO',pack('13I',0xfeef04bd,65536,3,1245184,3,1245184,63,0,0x40004,1,0,0,0),pad(st)+var,0)
+version=block('VS_VERSION_INFO',pack('13I',0xfeef04bd,65536,3,1310720,3,1310720,63,0,0x40004,1,0,0,0),pad(st)+var,0)
 manifest=b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity type="win32" name="MeetingAudio.Setup" version="0.3.19.0" processorArchitecture="amd64"/>
+<assemblyIdentity type="win32" name="MeetingAudio.Setup" version="0.3.20.0" processorArchitecture="amd64"/>
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
 </assembly>'''
+if launcher: manifest=manifest.replace(b'MeetingAudio.Setup',b'MeetingAudio.Launcher')
 icons={}
 group=pack('HHH',0,1,5)
 for i,sz in enumerate([16,32,48,64,256],1):
@@ -59,12 +65,12 @@ for offset,v in leaves:
 Path('res.bin').write_bytes(rs)
 asm+=['.section .rsrc,"a"','.incbin "res.bin"']
 run=lambda *a:subprocess.run(a,check=True)
-run('gcc','-Os','-fpie','-fvisibility=hidden','-fno-ident','-ffreestanding','-fno-stack-protector','-fno-asynchronous-unwind-tables','-mabi=ms','-mno-red-zone','-fshort-wchar','-Wall','-Werror','-S','setup.c')
+run('gcc','-Os','-fpie','-fvisibility=hidden','-fno-ident','-ffreestanding','-fno-stack-protector','-fno-asynchronous-unwind-tables','-mabi=ms','-mno-red-zone','-fshort-wchar','-Wall','-Werror','-S','-DLAUNCHER' if launcher else '-DINSTALLER','setup.c')
 s=Path('setup.s').read_text()
 s=re.sub(r'\.section\s+\.rodata[^\n]*','.section .rdata,"a"',s)
 Path('main.s').write_text(s)
 run('as','main.s','-o','main.o')
-out='../Meeting-Audio-Setup-0.3.19.exe'
+out=str(root/'MeetingAudio.exe') if launcher else '../Meeting-Audio-Setup-0.3.20.exe'
 def link(rva):
  a=asm.copy()
  ofs=64
@@ -88,6 +94,9 @@ def link(rva):
  return int(re.search(r'\.idata\s+\w+\s+(\w+)',h)[1],16)-0x140000000
 r=link(0)
 assert link(r)==r
+if launcher:
+ Path('launcher.o').write_bytes(Path('main.o').read_bytes())
+ sys.exit(0)
 for f in root.rglob('*'):
  if f.is_file():assert f.read_bytes() in Path(out).read_bytes()
 print('Verified embedded files:',len(items))

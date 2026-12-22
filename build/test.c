@@ -29,19 +29,30 @@ static int ABI writefile(H f,const void*data,D len,D*count,H overlap){
 static int ABI start(W*exe,W*cmd,H x,H y,int inherit,D flags,H env,W*cwd,D*si,H*proc){
  assert(*si==104 && flags==0x08000000 && !inherit);
  assert(!strcmp(str(exe),"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"));
- assert(created==30);
+ if(mode>=5){
+   assert(created==0 && !strstr(str(cmd),"-SetupOnly"));
+   assert(strstr(buf,"MeetingAudio.ps1") && (strstr(buf,"-AutoStart")!=NULL)==(mode==6));
+   launched++;return 1;
+ }
+ assert(created==31);
  if(!launched)assert(strstr(str(cmd),"\\Setup-a2000000\\MeetingAudio.ps1\" -SetupOnly"));
- else assert(strstr(str(cmd),"\\App\\MeetingAudio.ps1\"") && !strstr(buf,"-SetupOnly") && removed==30);
+ else assert(strstr(str(cmd),"\\App\\MeetingAudio.ps1\"") && !strstr(buf,"-SetupOnly") && removed==31);
  launched++;return mode!=4;
 }
 static D ABI waitproc(H a,D d){return 0;}
 static int ABI status(H h,D*code){*code=mode==2?2:0;return 1;}
 static void ABI done(int code){
- int expected[]={0,2,2,1,1};
- int calls[]={2,0,1,0,1};
+ int expected[]={0,2,2,1,1,0,0,1};
+ int calls[]={2,0,1,0,1,1,1,0};
  assert(code==expected[mode] && launched==calls[mode]);
  printf("case %d passed, staged %d files, invoked %d processes (mock)\n",mode,created,launched);exit(0);
 }
+static W* ABI cmdline(void){
+ if(mode==6)return L"\"C:\\Example Name\\MeetingAudio.exe\" -AutoStart";
+ if(mode==7)return L"MeetingAudio.exe -Other";
+ return L"\"C:\\Example Name\\MeetingAudio.exe\"";
+}
+void *GetCommandLineW=cmdline;
 void *MessageBoxW=msg,*GetEnvironmentVariableW=env,*GetSystemDirectoryW=systemdir,*GetCurrentProcessId=pid,*GetLastError=pid,*CreateDirectoryW=ok,*DeleteFileW=erase,*RemoveDirectoryW=ok,*CloseHandle=ok,*CreateFileW=create,*WriteFile=writefile,*CreateProcessW=start,*WaitForSingleObject=waitproc,*GetExitCodeProcess=status,*ExitProcess=done;
 extern void ABI entry(void);
 int main(int argc,char**argv){mode=atoi(argv[1]);entry();}
