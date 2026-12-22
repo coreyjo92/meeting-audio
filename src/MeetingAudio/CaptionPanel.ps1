@@ -30,6 +30,7 @@ $script:gpuSetupPending=$false
 $script:captionOut = Join-Path $logs 'speech-setup.log'
 $script:captionErr = Join-Path $logs 'speech-setup.err.log'
 function Show-Captions {
+    param([switch]$DuringSetup)
     $win = New-Object Windows.Forms.Form
     $win.Icon = $form.Icon
     $win.Text = 'Meeting Audio | Live captions and translation'
@@ -49,7 +50,7 @@ function Show-Captions {
     }
     $enabledBox=CaptionField CheckBox 'Provide English captions whenever broadcasting' 22 15 550 32
     $spanishBox=CaptionField CheckBox 'Also offer Spanish translation on each phone' 22 53 550 32
-    $spanishBox.Checked=$true
+    $spanishBox.Checked=!$DuringSetup
     $processor=CaptionField Label $captionCpu.Name 22 91 555 25
     $processor.AutoEllipsis=$true
     $null=CaptionField Label $captionCpu.Details 22 117 555 26
@@ -108,7 +109,7 @@ function Show-Captions {
         $gpuList=@(Get-CimInstance -ClassName Win32_VideoController -Property Name -OperationTimeoutSec 4 -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' })
         if ($gpuList.Count -gt 0) {
             $gpuName=($gpuList.Name -join ', ')
-            if ($null -eq $cfg.gpu) { $gpuBox.Checked=$true }
+            if (!$DuringSetup -and $null -eq $cfg.gpu) { $gpuBox.Checked=$true }
         }
     } catch { $gpuName='GPU detection unavailable' }
     $gpuInfo=CaptionField Label $gpuName 22 342 555 28
@@ -121,6 +122,19 @@ function Show-Captions {
     $null=CaptionField Label 'Anyone able to open the listening link can see recent captions. No transcript is saved. Automatic text may contain errors.' 22 511 550 60
     $accept=CaptionField Button 'Save' 305 592 125 38
     $closeButton=CaptionField Button 'Close' 445 592 125 38
+    $downloadBar=CaptionField ProgressBar '' 22 573 548 10
+    $downloadBar.Style='Marquee'
+    $downloadBar.MarqueeAnimationSpeed=0
+    $downloadBar.Visible=$false
+    $downloadBar.AccessibleName='Caption download in progress'
+    if ($DuringSetup) {
+        $win.Text='Meeting Audio | Optional caption downloads'
+        $preview.Visible=$false
+        $setupButton.Width=548
+        $accept.SetBounds(210,592,205,38)
+        $accept.Text='Save and continue'
+        $closeButton.Text='Skip for now'
+    }
     $closeButton.DialogResult='Cancel'
     $win.CancelButton=$closeButton
     function CaptionChoices {
@@ -139,11 +153,21 @@ function Show-Captions {
         $working=$script:captionJob -and !$script:captionJob.HasExited
         $setupButton.Enabled=!$working -and !$script:server -and (Test-Path -LiteralPath $nodeExe)
         $accept.Enabled=!$working
+        if ($working -ne $downloadBar.Visible) {
+            $downloadBar.Visible=$working
+            $downloadBar.MarqueeAnimationSpeed=if ($working) { 30 } else { 0 }
+        }
         $gpuBox.Enabled=!$working
         $engineBox.Enabled=!$working
         $modelBox.Enabled=!$working
         $spanishBox.Enabled=!$working
         $choices=CaptionChoices
+        if ($DuringSetup) {
+            $closeButton.Enabled=!$working
+            $accept.Enabled=(!$working -and $choices.Ready)
+            $setupButton.Enabled=($setupButton.Enabled -and !$choices.Ready)
+            $setupButton.Text=if ($working) { 'Installing caption software and models...' } elseif ($choices.Ready) { 'Selected models already installed' } else { 'Download and install selected models' }
+        }
         $gpuInfo.Text=$gpuName
         if ($script:server -and (Test-Path -LiteralPath ($script:airFile+'.device'))) {
             $actualDevice=Get-Content -LiteralPath ($script:airFile+'.device') -Raw -ErrorAction SilentlyContinue
@@ -162,7 +186,10 @@ function Show-Captions {
             $line=Get-Content -LiteralPath $captionOut -Tail 1 -ErrorAction SilentlyContinue
             $progressLabel.Text=if ($line) { [string]$line } else { 'Preparing models...' }
         } elseif ($choices.Ready) {
-            if ($gpuBox.Checked) {
+            if ($DuringSetup) {
+                $progressLabel.Text=if ($enabledBox.Checked) { 'Ready. Save and continue to enable captions for broadcasts.' } else { 'Ready. Save and continue to keep CC off. You can enable it later in Settings.' }
+                if ($script:gpuNotice) { $progressLabel.Text=$script:gpuNotice+' '+$progressLabel.Text }
+            } elseif ($gpuBox.Checked) {
                 $checkedCard=Get-Content -LiteralPath $choices.Flag -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
                 $progressLabel.Text="GPU test passed for $checkedCard. Save to apply."
             } elseif ($script:gpuNotice) {
@@ -174,15 +201,25 @@ function Show-Captions {
             $progressLabel.Text='Use Install missing tools in the main window first.'
         } elseif ($script:server) {
             $progressLabel.Text='Stop broadcasting before installing new models.'
+        } elseif ($DuringSetup) {
+            $progressLabel.Text='Choose your models, then select Download. Allow several minutes and extra disk space for supporting software. GPU libraries can require several GB.'
         } elseif ($gpuBox.Checked) {
             $progressLabel.Text='Select Install / check models to detect the GPU, install matching libraries and test this model. Allow several GB of free space.'
         } else { $progressLabel.Text='Select Install / check models before enabling these options.' }
+    }
+    if ($DuringSetup) {
+        $modelBox.Add_SelectedIndexChanged({ CaptionProgress })
+        $engineBox.Add_SelectedIndexChanged({ CaptionProgress })
+        $gpuBox.Add_CheckedChanged({ CaptionProgress })
+        $spanishBox.Add_CheckedChanged({ CaptionProgress })
+        $enabledBox.Add_CheckedChanged({ CaptionProgress })
     }
     $clock=New-Object Windows.Forms.Timer
     $clock.Interval=800
     $clock.Add_Tick({ CaptionProgress })
     $setupButton.Add_Click({ Safe {
         $choices=CaptionChoices
+        if ($DuringSetup -and $choices.Ready) { CaptionProgress; return }
         [void][IO.Directory]::CreateDirectory($logs)
         $argsLine=(QuoteArg (Join-Path $root 'speech-install.cjs'))+' '+$choices.Model+' '+$choices.Lang+' '+$choices.Engine+' '+$choices.Device
         $script:gpuNotice=''
@@ -193,7 +230,7 @@ function Show-Captions {
     $preview.Add_Click({ Safe { Start-Process ($url.Text+'#captions') } })
     $accept.Add_Click({ Safe {
         $choices=CaptionChoices
-        if ($enabledBox.Checked -and !$choices.Ready) { throw 'Install the selected models first.' }
+        if (($DuringSetup -or $enabledBox.Checked) -and !$choices.Ready) { throw 'Install the selected models first.' }
         $whichTiming=@('words','quick','long')[$timing.SelectedIndex]
         $options=@{gpu=$gpuBox.Checked;engine=$choices.Engine;timing=$whichTiming;quick=($whichTiming -ne 'long');enabled=$enabledBox.Checked;spanish=$spanishBox.Checked;model=$choices.Model;threads=[int]$cpuBox.SelectedIndex}
         Save-TextAtomic $script:captionConfig ($options | ConvertTo-Json -Compress)
@@ -201,6 +238,15 @@ function Show-Captions {
         else { Say 'Live captions disabled.' }
         $win.Close()
     } })
+    if ($DuringSetup) {
+        $win.Add_FormClosing({
+            param($sender,$evt)
+            if ($script:captionJob -and !$script:captionJob.HasExited) {
+                $evt.Cancel=$true
+                [void][Windows.Forms.MessageBox]::Show($win,'The download is still running. Wait for it to finish before continuing setup.','Caption download','OK','Information')
+            }
+        })
+    }
     try { CaptionProgress; $clock.Start(); [void]$win.ShowDialog($form) }
     finally { $clock.Stop(); $clock.Dispose(); $win.Dispose() }
 }

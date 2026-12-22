@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const repo='coreyjo92/meeting-audio',current='0.3.18';
+const repo='coreyjo92/meeting-audio',current='0.3.19';
 const api='https://api.github.com/repos/'+repo+'/releases?per_page=100';
 const headers={'User-Agent':'MeetingAudio/'+current,Accept:'application/vnd.github+json'};
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');

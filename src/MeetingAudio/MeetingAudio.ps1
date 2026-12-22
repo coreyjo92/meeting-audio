@@ -8,7 +8,7 @@ $installDir=Join-Path $profileDir 'App'
 $startupPath=Join-Path ([Environment]::GetFolderPath('Startup')) 'Meeting Audio.lnk'
 $ready=Join-Path $installDir 'installed.txt'
 $pending=Join-Path $installDir 'updating.tmp'
-$release='0.3.18'
+$release='0.3.19'
 # Only packaged source and assets are replaced. Never mirror an entire directory.
 $programFiles=@(
 'MeetingAudio.ps1','MeetingAudio.ico','Firewall.ps1','Panel.ps1','ComputerSound.cs','HttpsPanel.ps1',

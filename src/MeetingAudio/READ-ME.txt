@@ -1,4 +1,4 @@
-MEETING AUDIO 0.3.18  |  Windows 10/11 x64
+MEETING AUDIO 0.3.19  |  Windows 10/11 x64
 ===========================================
 
 SETUP PROGRESS
@@ -65,6 +65,16 @@ alone can expose notifications and omit microphones.
 
 LIVE CAPTIONS AND SPANISH TRANSLATION (BETA)
 ---------------------------------------------
+OPTIONAL DOWNLOAD DURING SETUP
+On the welcome screen, check Download closed captions (CC) during setup.
+Continue to install any missing audio tools. Choose your models and click
+Download and install selected models. Save and continue when ready.
+The default is Small English (486 MB plus runtime and dependencies) on CPU.
+Spanish translation and GPU libraries are optional. Installed selections
+can be reused. Leave Provide English captions unchecked to download only.
+Skip for now continues audio setup without changing caption preferences.
+To return later, open Settings > Live captions or rerun the setup wizard.
+
 The phone shows CC only while a broadcast is live and the caption
 engine is ready. Turning captions off and saving closes open caption
 views, including expanded views, without stopping the audio. Enabling
@@ -242,7 +252,7 @@ The existing Windows sign-in setting can still start live audio if enabled.
 
 UPDATING AND SETTING UP HTTPS
 -----------------------------
-Close the old panel. Run Meeting-Audio-Setup-0.3.18.exe under the
+Close the old panel. Run Meeting-Audio-Setup-0.3.19.exe under the
 same Windows account as before. Confirm installation to open the panel.
 For a first installation, follow the wizard. Use the same Windows account
 for all future updates. Open Meeting Audio from the Windows Start menu.

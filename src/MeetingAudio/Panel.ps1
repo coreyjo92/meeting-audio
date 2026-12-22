@@ -42,7 +42,7 @@ try {
 
 $form = New-Object Windows.Forms.Form
 try { $form.Icon = [Drawing.Icon]::new((Join-Path $root 'MeetingAudio.ico'),32,32) } catch {}
-$form.Text = 'Meeting Audio 0.3.18 | Broadcast control'
+$form.Text = 'Meeting Audio 0.3.19 | Broadcast control'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = New-Object Drawing.Size(770,650)
 $form.MinimumSize = New-Object Drawing.Size(786,690)
@@ -1083,6 +1083,13 @@ $stepHeading.Font = New-Object Drawing.Font('Segoe UI Semibold',18)
 $stepHelp = Label '' 24 125 680 104
 $stepHelp.Font = New-Object Drawing.Font('Segoe UI',11)
 $stepNote = Label '' 24 365 680 95
+$ccSetup=New-Object Windows.Forms.CheckBox
+$ccSetup.Text='Download closed captions (CC) during setup'
+$ccSetup.SetBounds(24,264,675,34)
+$ccSetup.TabIndex=2
+$ccSetup.Checked=$false
+$wizard.Controls.Add($ccSetup)
+$ccSetupInfo=Label 'Optional. Choose models before downloading. Small English is 486 MB plus supporting software. Translation and GPU support need more space.' 47 301 653 62
 $stepExit = Button 'Set up later' 24 478 166 45
 $stepBack = Button 'Back' 355 478 140 45
 $stepNext = Button 'Next' 508 478 196 45
@@ -1135,6 +1142,8 @@ function Move-ToStep($widget,$x,$y) {
 }
 function Restore-Step {
     $script:stepNumber = 0
+    $ccSetup.Visible=$false
+    $ccSetupInfo.Visible=$false
     $stepNext.Enabled = $true
     $stepHelp.Height = 104
     $stepNote.Height = 95
@@ -1165,7 +1174,10 @@ function Show-Step([int]$number) {
         1 {
             $stepHeading.Text = 'Welcome to Meeting Audio'
             $stepHelp.Text = 'This guide connects your mixer, chooses the network and creates a link for the congregation. Nothing goes live during setup.'
-            Move-ToStep $toolsLabel 24 252
+            Move-ToStep $toolsLabel 24 230
+            $toolsLabel.Height=31
+            $ccSetup.Visible=$true
+            $ccSetupInfo.Visible=$true
             if ($install.Enabled) {
                 $stepNext.Text = 'Install and continue'
                 $stepNote.Text = 'MediaMTX streams audio, FFmpeg captures sound and Node.js serves the listening page. Downloads require internet and can take several minutes.'
@@ -1233,7 +1245,7 @@ function End-Wizard {
     UpdateUI
 }
 $wizardButton.Add_Click({ Safe { Show-Step 1 } })
-$stepExit.Add_Click({ Safe { End-Wizard } })
+$stepExit.Add_Click({ Safe { $ccSetup.Checked=$false; End-Wizard } })
 $stepBack.Add_Click({ Safe { Show-Step ($script:stepNumber - 1) } })
 $stepNext.Add_Click({
     Safe {
@@ -1242,6 +1254,11 @@ $stepNext.Add_Click({
             $wizard.Refresh()
             try { InstallTools } catch { $stepNote.Text = 'Check your connection and try again. Installed tools will be reused.'; throw }
             if ($install.Enabled) { return }
+        }
+        if ($script:stepNumber -eq 1 -and $ccSetup.Checked) {
+            if (!(Test-Path -LiteralPath $nodeExe)) { throw 'Finish installing the audio tools first.' }
+            Show-Captions -DuringSetup
+            $ccSetup.Checked=$false
         }
         if ($script:stepNumber -eq 3) {
             if ($network.SelectedIndex -lt 0) { throw 'Choose the network that phones can reach.' }
@@ -1308,7 +1325,7 @@ function Show-Updates {
         $window.FormBorderStyle = 'FixedDialog'
         $window.MaximizeBox = $false
         $window.Font = $form.Font
-        $null = Label 'Installed version 0.3.18' 22 16 565 30
+        $null = Label 'Installed version 0.3.19' 22 16 565 30
         $sourceLink = Button 'GitHub releases' 407 49 180 35
         $sourceLink.Add_Click({ Safe { Start-Process 'https://github.com/coreyjo92/meeting-audio/releases' } })
         $channelBox = Combo 22 53 362
