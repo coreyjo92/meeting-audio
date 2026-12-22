@@ -8,10 +8,10 @@ $installDir=Join-Path $profileDir 'App'
 $startupPath=Join-Path ([Environment]::GetFolderPath('Startup')) 'Meeting Audio.lnk'
 $ready=Join-Path $installDir 'installed.txt'
 $pending=Join-Path $installDir 'updating.tmp'
-$release='0.3.17'
+$release='0.3.18'
 # Only packaged source and assets are replaced. Never mirror an entire directory.
 $programFiles=@(
-'MeetingAudio.ps1','MeetingAudio.ico','Panel.ps1','ComputerSound.cs','HttpsPanel.ps1',
+'MeetingAudio.ps1','MeetingAudio.ico','Firewall.ps1','Panel.ps1','ComputerSound.cs','HttpsPanel.ps1',
 'Launch-Meeting-Audio.cmd','Open Meeting Audio.vbs','PWA-SETUP.txt',
 'QrEncoder.cs','READ-ME.txt','Sound-check.mp3','WifiCard.ps1','https-setup.cjs',
 'updates.cjs','server.cjs','player\app.webmanifest','player\apple-touch-icon.png',
@@ -136,6 +136,17 @@ function Uninstall-Ma {
     } finally { $confirm.Dispose() }
     if ($purge -and [Windows.Forms.MessageBox]::Show("Permanently delete all local Meeting Audio settings, certificates, private keys and saved tokens as well as the app?`r`n`r`nThis does not change Cloudflare DNS or revoke tokens. You will need to set up Meeting Audio again.",'Delete local setup data?','YesNo','Warning','Button2') -ne 'Yes') { return }
     $wsh=New-Object -ComObject WScript.Shell
+    $helper=Join-Path $installDir 'Firewall.ps1'
+    if (Test-Path -LiteralPath $helper) {
+        . $helper
+        try { $cleanup=@(foreach ($spec in (Get-MaPorts 443)) { Get-MaOwned $spec }).Count -gt 0 }
+        catch { $cleanup=$true }
+        if ($cleanup -or (Test-Path -LiteralPath (Join-Path $installDir 'firewall.pending'))) {
+            $answer=[Windows.Forms.MessageBox]::Show('Remove Meeting Audio firewall rules and restore any Private blocks changed by repair? Windows may ask for administrator approval. No leaves the rules in place. Cancel stops uninstall.','Meeting Audio | Firewall','YesNoCancel','Question')
+            if ($answer -eq 'Cancel') { return }
+            if ($answer -eq 'Yes' -and !(Invoke-MaFirewallAdmin Cleanup)) { throw 'Firewall cleanup did not finish. Uninstall stopped before deleting files.' }
+        }
+    }
     $where.Text = if ($purge) { 'Removing local settings, certificates and saved credentials.' } else { 'Keeping settings, certificates and saved credentials for reinstallation.' }
     $progressWindow.Show()
     $clock=[Diagnostics.Stopwatch]::StartNew()
@@ -145,7 +156,7 @@ function Uninstall-Ma {
     Remove-MaGroup $profileDir @('Speech')
     Show-InstallProgress 'Removing downloaded tools' 'Cleaning up audio tools, updates and logs...' 1
     Remove-MaGroup $profileDir @('Updates')
-    Remove-MaGroup $installDir @('tools','logs','stream.yml','first-run.pending','updating.tmp')
+    Remove-MaGroup $installDir @('tools','logs','firewall.pending','stream.yml','first-run.pending','updating.tmp')
     Show-InstallProgress 'Checking local settings' $where.Text 2
     if ($purge) { Remove-MaGroup $installDir @('settings.json','updates.json','captions.json','player-host.txt','tls') }
     foreach ($domain in ([IO.DirectoryInfo]::new($profileDir)).GetDirectories()) {
@@ -240,6 +251,7 @@ function Install-ProgramFiles {
         $phase = switch -Regex ($item) {
             '^player\\' { 'Installing the phone player'; break }
             'caption|speech' { 'Installing caption support'; break }
+            'firewall' { 'Installing firewall checks'; break }
             'https' { 'Installing HTTPS setup'; break }
             'WifiCard|QrEncoder' { 'Installing QR code tools'; break }
             'server|ComputerSound|mp3' { 'Installing audio support'; break }

@@ -1,4 +1,4 @@
-MEETING AUDIO 0.3.17  |  Installing the listening app
+MEETING AUDIO 0.3.18  |  Installing the listening app
 
 Wizard step 4
 -------------

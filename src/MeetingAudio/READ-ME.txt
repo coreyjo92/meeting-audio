@@ -1,4 +1,4 @@
-MEETING AUDIO 0.3.17  |  Windows 10/11 x64
+MEETING AUDIO 0.3.18  |  Windows 10/11 x64
 ===========================================
 
 SETUP PROGRESS
@@ -242,7 +242,7 @@ The existing Windows sign-in setting can still start live audio if enabled.
 
 UPDATING AND SETTING UP HTTPS
 -----------------------------
-Close the old panel. Run Meeting-Audio-Setup-0.3.17.exe under the
+Close the old panel. Run Meeting-Audio-Setup-0.3.18.exe under the
 same Windows account as before. Confirm installation to open the panel.
 For a first installation, follow the wizard. Use the same Windows account
 for all future updates. Open Meeting Audio from the Windows Start menu.
@@ -387,7 +387,18 @@ limited to TCP 8889 does not cover 443. HTTP tests by IP address and
 manual HTTPS for other domains still use TCP 8889. For
 Low delay, also allow tools\mediamtx\mediamtx.exe on UDP 8189 and TCP 8189.
 Ports 8554 and 8891 are internal to the computer. Keep router ports closed.
-The application does not change firewall settings. If guest isolation blocks
+Stop the broadcast and use Settings > Check firewall. The setup wizard
+also checks the selected network before the phone test. The check is
+read-only. Repair requires confirmation and administrator approval.
+It creates Private inbound rules for the selected local IPv4 address,
+limited to LocalSubnet and the two app programs. It uses TCP 443 for
+managed HTTPS or TCP 8889 for basic and manual links, plus TCP and UDP
+8189 for low delay. Recheck after changing the network or link type.
+Repair can narrow broad local program blocks covering Private and Public
+to Public only. Uninstall offers to restore those blocks and remove the
+rules created for this installation. Other rules and router settings stay
+in place. A successful rules check does not prove phones can reach the PC.
+If guest isolation blocks
 playback, the network administrator can allow just the listener ports between
 the congregation Wi-Fi and this PC.
 

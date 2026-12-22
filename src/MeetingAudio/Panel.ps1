@@ -31,6 +31,7 @@ if (Test-Path -LiteralPath $domainFile) {
     $script:playerDomain = ([string](Get-Content -LiteralPath $domainFile -Raw)).Trim().ToLowerInvariant()
 }
 . (Join-Path $root 'HttpsPanel.ps1')
+. (Join-Path $root 'Firewall.ps1')
 $script:mode = ''
 $script:busy = $false
 $script:devices = @()
@@ -41,7 +42,7 @@ try {
 
 $form = New-Object Windows.Forms.Form
 try { $form.Icon = [Drawing.Icon]::new((Join-Path $root 'MeetingAudio.ico'),32,32) } catch {}
-$form.Text = 'Meeting Audio 0.3.17 | Broadcast control'
+$form.Text = 'Meeting Audio 0.3.18 | Broadcast control'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = New-Object Drawing.Size(770,650)
 $form.MinimumSize = New-Object Drawing.Size(786,690)
@@ -134,7 +135,8 @@ $ccButton.Add_Click({ Safe { Show-Captions } })
 $httpsSetup = Button 'PWA / HTTPS' 248 231 222 40
 $tone = Button 'Test audio...' 483 231 223 40
 $install = Button 'Install missing tools' 24 292 211 36
-$toolsLabel = Label '' 247 296 459 48
+$toolsLabel = Label '' 247 289 233 46
+$firewallButton = Button 'Check firewall...' 483 292 223 36
 $zoom = New-Object Windows.Forms.CheckBox
 $zoom.Text = 'Include Zoom audio for this broadcast'
 $zoom.SetBounds(24,335,343,30)
@@ -174,7 +176,7 @@ function UpdateUI {
     $running = ($null -ne $script:server)
     $zoom.Enabled = (-not $running) -and (-not $busy)
     $gain.Enabled = $zoom.Checked -and (-not $busy) -and ((-not $running) -or ($null -ne $script:zoomFeed))
-    $toolsLabel.Text = if ($installed) {'MediaMTX, FFmpeg and the player runtime are ready.'} else {'Install the missing streaming tools to begin.'}
+    $toolsLabel.Text = if ($installed) {'Audio tools ready.'} else {'Audio tools needed.'}
     $checkLevel.Enabled = (-not $testInput) -and (-not $busy) -and (-not $running) -and (Test-Path $ffmpeg) -and ($audio.SelectedIndex -ge 0)
     $desc.Text = if ($running) { 'Use a phone on the Kingdom Hall network to check playback.' }
         elseif ($testInput) { 'Test only. All Windows sounds, including notifications, will be shared.' }
@@ -199,6 +201,7 @@ function UpdateUI {
     $stop.Enabled = (-not $busy) -and $running
     $copy.Enabled = $url.Text.Length -gt 0
     $httpsSetup.Enabled = (-not $busy) -and (-not $running) -and (-not $script:renewJob)
+    $firewallButton.Enabled = $httpsSetup.Enabled -and $installed
     $updatesButton.Enabled = $httpsSetup.Enabled
     $wizardButton.Enabled = $httpsSetup.Enabled
     $qr.Enabled = (-not $busy) -and ($url.Text.Length -gt 0)
@@ -969,6 +972,54 @@ $gain.Add_ValueChanged({
     $zoomValue.Text = 'Zoom '+$gain.Value+'%'
     if ($script:zoomFeed) { $script:zoomFeed.Volume = $gain.Value }
 })
+function Show-MaFirewall([bool]$automatic) {
+    if ($network.SelectedIndex -lt 0) { throw 'Select a network first.' }
+    $selectedIP=$networks[$network.SelectedIndex].IP
+    $port=if ($script:managed) { 443 } else { 8889 }
+    $oldText=$firewallButton.Text
+    $firewallButton.Text='Checking...'
+    $form.UseWaitCursor=$true
+    $form.Refresh()
+    try {
+        $canRepair=$false
+        try {
+            $result=Get-MaFirewall $selectedIP $port
+            if ($result.Restricted) { $summary='A custom or managed firewall block needs administrator review. No rules changed.' }
+            elseif ($result.Issues.Count) {
+                $summary=($result.Issues -join '. ')+'.'
+                $canRepair=$true
+            } else { $summary='Matching Private firewall rules found. Test the link from a phone on the same network.' }
+        } catch {
+            $summary=$_.Exception.Message
+            if ($_.Exception -is [UnauthorizedAccessException] -or $summary -match 'denied|administrator privileges|elevation') {
+                $summary='Administrator access is needed to check these rules. Repair checks them again before making changes.'
+                $canRepair=$true
+            }
+        }
+    } finally { $form.UseWaitCursor=$false; $firewallButton.Text=$oldText }
+    Say ('Firewall: '+$summary)
+    if ($script:stepNumber -eq 5) { $stepNote.Text='Firewall: '+$summary }
+    if (!$canRepair) {
+        if (!$automatic) { [void][Windows.Forms.MessageBox]::Show($form,$summary,'Meeting Audio | Firewall','OK','Information') }
+        return
+    }
+    $question=$summary+"`r`n`r`nRepair Windows Firewall for Meeting Audio at "+$selectedIP+"?`r`n`r`nAllow local subnet connections on Private networks for the listening page (TCP "+$port+") and low-delay audio (TCP and UDP 8189). Matching app blocks on Private and Public will be narrowed to Public only.`r`n`r`nWindows will request administrator approval. Choose No to leave the firewall unchanged."
+    if ([Windows.Forms.MessageBox]::Show($form,$question,'Meeting Audio | Repair firewall?','YesNo','Question','Button2') -ne 'Yes') { return }
+    $form.Enabled=$false
+    $firewallButton.Text='Repairing...'
+    $form.Refresh()
+    try {
+        [IO.File]::WriteAllText((Join-Path $root 'firewall.pending'),'Check app rules at uninstall')
+        $done=Invoke-MaFirewallAdmin Repair $selectedIP $port
+    } catch { $done=$false; Say $_.Exception.Message }
+    finally { $form.Enabled=$true; $firewallButton.Text=$oldText; $form.Activate() }
+    if (!$done) { $summary='Firewall repair did not finish. Check the rules again in Settings.' }
+    else { $summary='Firewall rules verified. Open the listening link on a phone connected to the same local network.' }
+    Say $summary
+    if ($script:stepNumber -eq 5) { $stepNote.Text=$summary }
+    [void][Windows.Forms.MessageBox]::Show($form,$summary,'Meeting Audio | Firewall','OK','Information')
+}
+$firewallButton.Add_Click({ Safe { Show-MaFirewall $false } })
 $install.Add_Click({ Safe { InstallTools } })
 $refresh.Add_Click({ Safe { RefreshInputs } })
 $netRefresh.Add_Click({ Safe { RefreshNetwork } })
@@ -1164,6 +1215,8 @@ function Show-Step([int]$number) {
             if (Test-ComputerInput) { $stepHelp.Text='Scan the QR code on a phone connected to this network. Click Finish, then Start computer sound test. Play audio on the computer and listen on the phone.' }
             if ($pageError) { $stepNote.Text = $pageError; $qr.Enabled = $false }
             $stepNext.Text = 'Finish'
+            Move-ToStep $firewallButton 247 294
+            if (!$pageError -and $firewallButton.Enabled) { Safe { Show-MaFirewall $true } }
         }
     }
     $stepNext.TabIndex=20
@@ -1255,7 +1308,7 @@ function Show-Updates {
         $window.FormBorderStyle = 'FixedDialog'
         $window.MaximizeBox = $false
         $window.Font = $form.Font
-        $null = Label 'Installed version 0.3.17' 22 16 565 30
+        $null = Label 'Installed version 0.3.18' 22 16 565 30
         $sourceLink = Button 'GitHub releases' 407 49 180 35
         $sourceLink.Add_Click({ Safe { Start-Process 'https://github.com/coreyjo92/meeting-audio/releases' } })
         $channelBox = Combo 22 53 362
