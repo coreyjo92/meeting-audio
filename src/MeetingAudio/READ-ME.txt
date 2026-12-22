@@ -1,4 +1,4 @@
-MEETING AUDIO 0.3.19  |  Windows 10/11 x64
+MEETING AUDIO 0.3.20  |  Windows 10/11 x64
 ===========================================
 
 SETUP PROGRESS
@@ -252,7 +252,7 @@ The existing Windows sign-in setting can still start live audio if enabled.
 
 UPDATING AND SETTING UP HTTPS
 -----------------------------
-Close the old panel. Run Meeting-Audio-Setup-0.3.19.exe under the
+Close the old panel. Run Meeting-Audio-Setup-0.3.20.exe under the
 same Windows account as before. Confirm installation to open the panel.
 For a first installation, follow the wizard. Use the same Windows account
 for all future updates. Open Meeting Audio from the Windows Start menu.
@@ -260,7 +260,10 @@ for all future updates. Open Meeting Audio from the Windows Start menu.
 FUTURE UPDATES
 Close the panel and run the new installer. It updates only the program
 files. You can discard the installer after launch. Use the Start menu
-shortcut to open Meeting Audio for each meeting.
+shortcut to open Meeting Audio for each meeting. Setup refreshes the
+Start menu and existing automatic startup shortcuts to use MeetingAudio.exe.
+If you pinned an old shortcut to the taskbar, unpin it and pin the updated
+Start menu entry. The fallback CMD file opens a command shell.
 The installed program, tools, settings, logs and manual TLS files live in
 %LOCALAPPDATA%\MeetingAudio\App
 Managed HTTPS data stays in %LOCALAPPDATA%\MeetingAudio\<listening name>

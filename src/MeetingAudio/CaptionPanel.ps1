@@ -224,7 +224,7 @@ function Show-Captions {
         $argsLine=(QuoteArg (Join-Path $root 'speech-install.cjs'))+' '+$choices.Model+' '+$choices.Lang+' '+$choices.Engine+' '+$choices.Device
         $script:gpuNotice=''
         $script:gpuSetupPending=$gpuBox.Checked
-        $script:captionJob=Start-Process -FilePath $nodeExe -ArgumentList $argsLine -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $captionOut -RedirectStandardError $captionErr
+        $script:captionJob=Start-MaWorker $nodeExe $argsLine $captionOut $captionErr
         CaptionProgress
     } })
     $preview.Add_Click({ Safe { Start-Process ($url.Text+'#captions') } })

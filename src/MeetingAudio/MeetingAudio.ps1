@@ -8,10 +8,10 @@ $installDir=Join-Path $profileDir 'App'
 $startupPath=Join-Path ([Environment]::GetFolderPath('Startup')) 'Meeting Audio.lnk'
 $ready=Join-Path $installDir 'installed.txt'
 $pending=Join-Path $installDir 'updating.tmp'
-$release='0.3.19'
+$release='0.3.20'
 # Only packaged source and assets are replaced. Never mirror an entire directory.
 $programFiles=@(
-'MeetingAudio.ps1','MeetingAudio.ico','Firewall.ps1','Panel.ps1','ComputerSound.cs','HttpsPanel.ps1',
+'MeetingAudio.ps1','MeetingAudio.exe','MeetingAudio.ico','Firewall.ps1','Panel.ps1','ComputerSound.cs','HttpsPanel.ps1',
 'Launch-Meeting-Audio.cmd','Open Meeting Audio.vbs','PWA-SETUP.txt',
 'QrEncoder.cs','READ-ME.txt','Sound-check.mp3','WifiCard.ps1','https-setup.cjs',
 'updates.cjs','server.cjs','player\app.webmanifest','player\apple-touch-icon.png',
@@ -34,9 +34,8 @@ function Copy-MaFile($from,$to) {
 }
 function Set-MaLink($path,[bool]$automatic) {
     $lnk=$wsh.CreateShortcut($path)
-    $lnk.TargetPath=Join-Path $PSHOME 'powershell.exe'
-    $lnk.Arguments='-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+(Join-Path $installDir 'MeetingAudio.ps1')+'"'
-    if ($automatic) { $lnk.Arguments=$lnk.Arguments+' -AutoStart' }
+    $lnk.TargetPath=Join-Path $installDir 'MeetingAudio.exe'
+    $lnk.Arguments=if ($automatic) { '-AutoStart' } else { '' }
     $lnk.IconLocation=(Join-Path $installDir 'MeetingAudio.ico')+',0'
     $lnk.WorkingDirectory=$installDir
     $lnk.Description='Meeting Audio'
@@ -45,6 +44,9 @@ function Set-MaLink($path,[bool]$automatic) {
 function Test-AppLink($file) {
     if (![IO.File]::Exists($file)) { return $false }
     $existing = $wsh.CreateShortcut($file)
+    if ($existing.TargetPath -eq (Join-Path $installDir 'MeetingAudio.exe')) {
+        return ($existing.WorkingDirectory -eq $installDir -and $existing.Arguments -in @('','-AutoStart'))
+    }
     $expected = Join-Path $installDir 'MeetingAudio.ps1'
     $pattern = '(?i)(?:^|\s)-File\s+"?' + [regex]::Escape($expected) + '"?(?:\s+-AutoStart)?\s*$'
     return ($existing.WorkingDirectory -eq $installDir -and $existing.Arguments -match $pattern)

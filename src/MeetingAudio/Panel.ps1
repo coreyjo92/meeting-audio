@@ -42,7 +42,7 @@ try {
 
 $form = New-Object Windows.Forms.Form
 try { $form.Icon = [Drawing.Icon]::new((Join-Path $root 'MeetingAudio.ico'),32,32) } catch {}
-$form.Text = 'Meeting Audio 0.3.19 | Broadcast control'
+$form.Text = 'Meeting Audio 0.3.20 | Broadcast control'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = New-Object Drawing.Size(770,650)
 $form.MinimumSize = New-Object Drawing.Size(786,690)
@@ -323,9 +323,51 @@ function QuoteArg([string]$s) {
     if ($s -ne '' -and $s -notmatch '[\s"]') { return $s }
     return '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
 }
+function Start-MaWorker([string]$exe,[string]$line,[string]$outFile,[string]$errFile) {
+    if (!('MeetingAudio.Worker' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+namespace MeetingAudio {
+    public static class Worker {
+        static DataReceivedEventHandler Log(string path) {
+            File.WriteAllText(path, "");
+            return delegate(object sender, DataReceivedEventArgs e) {
+                if(e.Data==null) return;
+                try { File.AppendAllText(path, e.Data + Environment.NewLine); }
+                catch(IOException) {} catch(UnauthorizedAccessException) {}
+            };
+        }
+        public static Process Start(string exe,string args,string dir,string output,string error) {
+            Process p = new Process();
+            p.StartInfo = new ProcessStartInfo(exe,args) {
+                WorkingDirectory=dir, UseShellExecute=false, CreateNoWindow=true,
+                RedirectStandardOutput=true, RedirectStandardError=true
+            };
+            bool started=false;
+            try {
+                p.OutputDataReceived+=Log(output);
+                p.ErrorDataReceived+=Log(error);
+                started=p.Start();
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
+                return p;
+            } catch {
+                if(started) try { p.Kill(); } catch {}
+                p.Dispose();
+                throw;
+            }
+        }
+    }
+}
+'@
+    }
+    return [MeetingAudio.Worker]::Start($exe,$line,$root,$outFile,$errFile)
+}
 function Launch([string]$exe,[string[]]$arguments,[string]$name) {
     $argLine = ($arguments | ForEach-Object { QuoteArg $_ }) -join ' '
-    return Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs "$name.out.log") -RedirectStandardError (Join-Path $logs "$name.err.log")
+    return Start-MaWorker $exe $argLine (Join-Path $logs "$name.out.log") (Join-Path $logs "$name.err.log")
 }
 function RefreshInputs {
     StopLevel
@@ -499,8 +541,8 @@ function SaveSettings {
     if ($auto.Checked) {
         $shell = New-Object -ComObject WScript.Shell
         $link = $shell.CreateShortcut($shortcut)
-        $link.TargetPath = Join-Path $PSHOME 'powershell.exe'
-        $link.Arguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ' + (QuoteArg (Join-Path $root 'MeetingAudio.ps1')) + ' -AutoStart'
+        $link.TargetPath = Join-Path $root 'MeetingAudio.exe'
+        $link.Arguments = '-AutoStart'
         $link.IconLocation = (Join-Path $root 'MeetingAudio.ico')+',0'
         $link.WorkingDirectory = $root
         $link.Description = 'Start Meeting Audio when this Windows account signs in'
@@ -1325,7 +1367,7 @@ function Show-Updates {
         $window.FormBorderStyle = 'FixedDialog'
         $window.MaximizeBox = $false
         $window.Font = $form.Font
-        $null = Label 'Installed version 0.3.19' 22 16 565 30
+        $null = Label 'Installed version 0.3.20' 22 16 565 30
         $sourceLink = Button 'GitHub releases' 407 49 180 35
         $sourceLink.Add_Click({ Safe { Start-Process 'https://github.com/coreyjo92/meeting-audio/releases' } })
         $channelBox = Combo 22 53 362
