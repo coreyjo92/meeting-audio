@@ -1,0 +1,72 @@
+[
+  {
+    "id": "small.en",
+    "label": "Small English",
+    "size": "486 MB",
+    "repo": "Systran/faster-whisper-small.en",
+    "preprocessor": false
+  },
+  {
+    "id": "base.en",
+    "label": "Base English",
+    "size": "148 MB",
+    "repo": "Systran/faster-whisper-base.en",
+    "preprocessor": false
+  },
+  {
+    "id": "tiny.en",
+    "label": "Tiny English",
+    "size": "78 MB",
+    "repo": "Systran/faster-whisper-tiny.en",
+    "preprocessor": false
+  },
+  {
+    "id": "medium.en",
+    "label": "Medium English",
+    "size": "1.53 GB",
+    "repo": "Systran/faster-whisper-medium.en",
+    "preprocessor": false
+  },
+  {
+    "id": "distil-small.en",
+    "label": "Distil Small English",
+    "size": "336 MB",
+    "repo": "Systran/faster-distil-whisper-small.en",
+    "preprocessor": true
+  },
+  {
+    "id": "distil-medium.en",
+    "label": "Distil Medium English",
+    "size": "792 MB",
+    "repo": "Systran/faster-distil-whisper-medium.en",
+    "preprocessor": true
+  },
+  {
+    "id": "distil-large-v3",
+    "label": "Distil Large v3",
+    "size": "1.52 GB",
+    "repo": "Systran/faster-distil-whisper-large-v3",
+    "preprocessor": true
+  },
+  {
+    "id": "large-v3-turbo",
+    "label": "Large v3 Turbo",
+    "size": "1.62 GB",
+    "repo": "dropbox-dash/faster-whisper-large-v3-turbo",
+    "preprocessor": true
+  },
+  {
+    "id": "large-v3",
+    "label": "Large v3",
+    "size": "3.09 GB",
+    "repo": "Systran/faster-whisper-large-v3",
+    "preprocessor": true
+  },
+  {
+    "id": "large-v2",
+    "label": "Large v2",
+    "size": "3.09 GB",
+    "repo": "Systran/faster-whisper-large-v2",
+    "preprocessor": false
+  }
+]

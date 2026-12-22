@@ -1,0 +1,431 @@
+MEETING AUDIO 0.3.12  |  Windows 10/11 x64
+===========================================
+
+UPDATING AND FIRST SETUP
+------------------------
+Close the old panel and run the installer under the same Windows account.
+An existing installation skips the wizard. Your saved input, network,
+startup preference, tools, caption models, link and certificate stay in
+place. You do not need to repeat Cloudflare setup for a working link.
+
+Fresh installs open a five-step guide. You can also open Settings >
+Setup wizard while stopped. Install missing tools, check the input, select
+the Hall network, optionally configure HTTPS and scan the listening QR
+code on a phone. Exit setup returns to Meeting. Saved changes are retained.
+
+Use a dedicated name for each Hall, for example audio.example.org.
+Open Settings > PWA / HTTPS for automatic Cloudflare setup and renewal.
+Use your own domain in place of the example. Changing names requires a
+new token entry. Do not distribute the installed folder or its credentials.
+
+MEETING CONTROLS
+----------------
+On the phone, tap Dark or Light at the top of Meeting Audio. The same
+setting is available inside expanded captions and is saved on this device.
+
+On Windows, choose an input on Meeting, then click Check level. Speak into
+the mixer and watch the line move. End check or start live audio to release
+the local preview. The check does not record or send audio.
+Settings contains network, startup, captions, HTTPS, tests and activity.
+Save settings remembers your choices. Automatic start requires the saved
+input and network address. If either changes, verify them before starting.
+For stable Ethernet addressing consider a DHCP reservation on your router.
+
+ZOOM COMMENTS
+-------------
+Optional Zoom desktop audio (beta, Windows build 20348 or newer)
+Open one Zoom desktop app and join the meeting. In Settings, check Include
+Zoom audio before starting live audio. Use this only when the mixer misses
+Zoom comments. It includes Zoom audio such as shared media and alerts.
+Browser meetings are unsupported. There is no fallback to computer sound.
+Adjust Zoom from 0 to 150 percent in Settings, even during a broadcast.
+100 percent is unity. This changes the mix sent to phones and captions.
+Windows playback and the Kingdom Hall speakers are unchanged. Check level
+tests the mixer only. Verify comments with headphones on a phone.
+Stop resets the checkbox. Save settings while stopped to remember a new
+volume. Automatic sign-in always uses the mixer alone. If Zoom exits,
+stop and select the option again after reopening the desktop meeting.
+
+Check the input with the local microphones muted while someone speaks on
+Zoom. Verify by listening on a phone with headphones. If comments are
+missing, use a mixer feed containing the room microphones and Zoom return
+for Meeting Audio. Keep Zoom's own return out of its microphone feed.
+This can require a separate line input or USB interface. Sharing PC sound
+alone can expose notifications and omit microphones.
+
+LIVE CAPTIONS AND SPANISH TRANSLATION (BETA)
+---------------------------------------------
+The phone shows CC only while a broadcast is live and the caption
+engine is ready. Turning captions off and saving closes open caption
+views, including expanded views, without stopping the audio. Enabling
+captions brings back the button automatically. For the first update,
+reload the listening page once or reopen the saved Meeting Audio app.
+
+English speech only. Captions start disabled. Close the previous panel,
+run the installer, and install missing audio tools first. With broadcast
+stopped, open Live captions, choose Small English and Auto CPU threads, leave
+Spanish checked, then choose Install / check models. Keep the panel open.
+Allow several GB for the private environment, caches and models. Internet
+is required for setup. The first download uses the official Astral uv
+release on GitHub, managed Python, PyPI and Hugging Face model weights.
+If setup fails see logs\speech-setup.err.log and speech-setup.log in App.
+Windows may need Microsoft's Visual C++ 2015-2022 x64 runtime.
+When ready, enable English captions and Save. Settings persist in
+App\captions.json. Models stay in %LOCALAPPDATA%\MeetingAudio\Speech.
+Stop the broadcast before installing another model. Model download sizes
+are approximate and exclude shared libraries and Spanish translation.
+Choose a model, select Install / check models, wait until ready, then Save.
+Installation alone does not switch models. Reopen Live captions to see
+installed models. Select the previous model and Save to switch back.
+Stored models remain in the Speech folder. The app runs one selected
+Whisper model and optionally a separate first-pass engine.
+
+OPTIONAL NVIDIA GPU
+-------------------
+Use the same Windows account. Close the previous panel and run the new
+installer. Stop the broadcast, open Live captions and select Auto-detect
+NVIDIA GPU if unchecked. Choose Install / check models once even if you
+used GPU mode in 0.3.4. Save after the check. No driver is installed.
+Existing CPU choices are respected. On an unconfigured PC the box is
+preselected when Windows lists NVIDIA hardware. Downloads run during
+model setup only, never automatically during a meeting.
+
+Setup queries the NVIDIA driver locally. It selects the visible GPU with
+the highest supported compute capability, breaking ties by device order.
+Driver support for CUDA 12 and compute capability 6.0 or higher are
+required. For capability 6.x or 7.0 through 7.4 the app installs a private
+compatibility environment with cuDNN 9.10.2.21 and CTranslate2 4.6.0.
+GTX 1070 (6.1) uses INT8 with FP32 when supported, otherwise FP32.
+Turing and later devices (7.5+) use the newer CUDA 12 library group.
+Allow several GB of disk space and internet access for the first setup.
+Previously installed speech models are reused. The app tests Whisper and
+any enabled translation before reporting GPU success. If setup leaves CPU
+selected, read the message, choose Save to use CPU or check the NVIDIA
+driver, disk space and logs\speech-setup.err.log before trying again.
+After changing GPUs or drivers, run Install / check models again.
+
+During a broadcast, reopen Live captions to see the active device.
+Whisper and Spanish translation use the selected CUDA device.
+Vosk and Zipformer drafts, speech detection and audio remain on the CPU.
+If the GPU worker exits, the app retries on CPU for this broadcast.
+A restart can briefly interrupt captions. Test with Zoom running before
+using live. A faster GPU cannot eliminate the wait for speech context.
+AMD and Intel graphics use CPU mode in this release.
+
+FIRST PASS AND CPU OPTIONS
+--------------------------
+Open Live captions. With broadcasting stopped, select First pass.
+- Whisper only preserves the familiar word and phrase modes.
+- Vosk + Whisper uses Vosk US English Small 0.15 for provisional words.
+- Zipformer + Whisper uses a streaming English Zipformer via sherpa-onnx.
+Select Install / check models for each new first-pass engine you want.
+Wait until ready, enable captions and Save. You can switch back to an
+installed engine without installing it again. Refresh Meeting Audio once.
+Vosk files come from https://alphacephei.com/vosk/models
+Zipformer files come from
+https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26
+
+The two streaming choices lock timing to Word by word. Each produces drafts
+from live audio. Whisper listens to the same audio, revisits the active
+phrase about every 1.6 seconds of continuous speech and checks it again
+after a pause or at seven seconds. Processing adds delay. A correction may
+arrive after the next phrase begins. Spanish follows Whisper's readings.
+A draft can disappear if the final pass finds no speech. Streaming drafts
+can miss names or appear in a different case. Try the same spoken English
+file with each engine and Zoom running before using it during a meeting.
+
+At startup the app reads Windows processor name, physical cores and logical
+processor count locally. Auto uses half the available physical cores rounded
+down, at least one and at most eight threads. If hardware details are
+unavailable, the app uses the available logical processor count instead.
+The manual list goes up to the detected usable core count. Previously saved
+manual values remain selected within that limit. These are thread targets,
+not processor affinity or a cap on total computer use. For a hybrid setup
+the app reserves one thread from the selected budget for drafts and keeps
+at least one for Whisper. A one-thread setting still lets both engines run.
+No processor details are sent to listeners. Change the CPU choice and Save
+to restart the caption worker without changing the audio input.
+
+For an English meeting try Distil Large v3 or Medium English against the
+same recording. Use Test audio to compare with Small English. Check CPU
+use and lag with Zoom active. Large v3 and v2 may fall behind live speech.
+All choices take spoken English and optionally provide Spanish text.
+A model's name does not change the meeting language.
+
+Live captions > Caption timing now defaults to Word by word for new and
+Quick updates installations. An explicit longer-phrase preference is kept.
+Use Save after changes. Reload Meeting Audio on the phone once after updating.
+Existing Whisper models are reused. New first-pass engines require setup.
+
+In Whisper-only Word by word, the PC begins trying to decode after about 0.6 seconds
+of speech and revisits the active line with more context, targeting a new
+reading every 0.4 seconds. The current phrase has a colored bar. A pause
+or a seven-second limit settles it. Earlier lines stay fixed. Spanish may
+reorder words, so it updates in small groups and on the final reading.
+No suggested names or religious vocabulary are fed to recognition. The
+final pass compares several possible readings. Speech filtering may skip
+a very quiet or brief word. Check the mixer feed using familiar spoken
+audio before the meeting. Small English is the default.
+Performance depends on the PC. A busy PC skips intermediate readings.
+Try Base English if updates lag, Quick phrases for lower processing load,
+or Longer phrases for steadier translations. Automatic text can be wrong.
+
+Try Test audio with a spoken English file or the mixer. Use Live captions
+> Preview live captions after saving. A test tone will not generate words.
+On the phone open CC and select English, Espanol or Both. Listening is
+optional. Expand fills the page. Follow scrolls to new text. Use A-/A+
+for size or Dark for contrast. Reopen CC after reopening the page.
+If Zoom or audio stutters try Base English and 2 threads or turn off CC
+in the Windows panel. Check accuracy and delay before using at a meeting.
+Automatic text can miss words and names. Translation can compound errors.
+
+Anyone able to reach the same listening page can read recent captions
+while enabled, including during tests. Tell attendees before enabling it.
+Meeting audio is processed on the PC. The app keeps at most six recent
+lines for up to 45 seconds in memory, clears them on stop and creates no
+transcript file. Use a trusted network and HTTPS. Listeners can copy text.
+Translations use the Helsinki-NLP OPUS-MT English-Spanish model converted
+for CTranslate2 by Sams200 (https://huggingface.co/Sams200/opus-mt-en-es).
+Model license CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+English recognition uses faster-whisper with Whisper or Distil-Whisper.
+Model repositories (Hugging Face)
+https://huggingface.co/Systran/faster-whisper-small.en
+https://huggingface.co/Systran/faster-whisper-base.en
+https://huggingface.co/Systran/faster-whisper-tiny.en
+https://huggingface.co/Systran/faster-whisper-medium.en
+https://huggingface.co/Systran/faster-distil-whisper-small.en
+https://huggingface.co/Systran/faster-distil-whisper-medium.en
+https://huggingface.co/Systran/faster-distil-whisper-large-v3
+https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo
+https://huggingface.co/Systran/faster-whisper-large-v3
+https://huggingface.co/Systran/faster-whisper-large-v2
+
+OPTIONAL WI-FI AND LISTENING CARD
+----------------------------------
+Select Generate QR code > Add Wi-Fi card. Enter the exact network name
+and the WPA/WPA2 Personal passphrase or select Open for a network without
+a password. Choose a guest network that can reach the listening computer.
+Hidden networks are optional. Enterprise sign-ins are not supported.
+Save the two-code PNG locally and print it. Anyone with the first code
+can retrieve the password. Keep it inside the Hall and replace the card
+when the password, Wi-Fi name or listening link changes. The app does
+not store these entries in settings or send them to the phone player.
+
+Scan the first code and confirm the network connection, then scan the
+second and tap Listen live. People already connected skip the first code.
+Test both steps on a phone before printing. Save PNG and Copy image on
+the main QR screen still include only the listening link.
+
+LISTENING BEFORE THE MEETING
+----------------------------
+Keep the Windows panel open or minimized and select the network address.
+With the player runtime installed, the panel shows "Listening page ready -
+audio off". Phones can open the link and add the app to the Home Screen.
+The page checks every three seconds while visible. When audio starts, tap
+Listen live. Opening the page never turns on the microphone.
+
+Stop ends the audio and keeps the page available. Closing the Windows app
+also closes the page server. Opening PWA / HTTPS temporarily pauses it for
+the port check. Close the setup dialog to bring the page back.
+The link stays the same. Reload the phone page once after updating.
+The existing Windows sign-in setting can still start live audio if enabled.
+
+UPDATING AND SETTING UP HTTPS
+-----------------------------
+Close the old panel. Run Meeting-Audio-Setup-0.3.12.exe under the
+same Windows account as before. Confirm installation to open the panel.
+For a first installation, follow the wizard. Use the same Windows account
+for all future updates. Open Meeting Audio from the Windows Start menu.
+
+FUTURE UPDATES
+Close the panel and run the new installer. It updates only the program
+files. You can discard the installer after launch. Use the Start menu
+shortcut to open Meeting Audio for each meeting.
+The installed program, tools, settings, logs and manual TLS files live in
+%LOCALAPPDATA%\MeetingAudio\App
+Managed HTTPS data stays in %LOCALAPPDATA%\MeetingAudio\<listening name>
+Keep these folders private. Use the installer on other computers.
+Each Windows account needs its own setup. If the network address changes,
+check the listening link and rerun PWA / HTTPS to update the DNS record.
+Setup uses port 443. See PWA-SETUP.txt for token permissions and steps.
+Normal startup and renewal leave the listening A record unchanged.
+If you change the hostname, share the new QR code and replace old Home
+Screen icons. A working link needs no change after an ordinary update.
+
+
+REDUCING DELAY IN THE HALL
+--------------------------
+Start the broadcast and reload the listening page on the phone.
+The hosted preview uses a local sample and cannot measure live latency.
+
+Low delay is now the default on supported phones. Tap Listen live to begin.
+To change modes, open Advanced settings. A phone remembers a mode you
+explicitly select, including a choice saved before this update.
+Legacy is the new name for the former Background mode. Try Legacy if
+playback stops when you switch to JW Library or lock your phone.
+
+Fast capture is on by default for new installations. The Windows mixer
+input requests 10 ms buffers and the encoder uses
+10 ms Opus frames. During a PC sound test, Windows controls the loopback
+input buffer. The same shorter encoding frames apply to every source.
+Compatible browsers receive a request for their shortest WebRTC jitter
+buffer. Device and network conditions determine the actual delay.
+
+If there are clicks, missing syllables or an input error, click Stop, clear
+Fast capture and restart. The standard profile restores the 40 ms mixer
+request, 20 ms encoding and the browser's usual buffering. Reconnect on
+the phone. Save settings with your live input selected to keep your choice.
+
+To compare, speak into the live mixer mic and listen first on the phone
+speaker at low volume away from the microphone, then with Bluetooth. Compare
+the echo using the same phone, position and Wi-Fi. Legacy mode uses a
+separate buffered stream and may still sound late. No playback delay can
+be inferred from the initial time it takes to connect.
+
+During Low delay playback, expand Listening help. Where supported the
+WebRTC buffer number is the average time audio spends in the receiving
+browser's jitter buffer. After the first reading it updates about every
+two seconds. If available the transport and network round trip also appear.
+These numbers exclude the time spent capturing and playing audio. They
+cannot be added together to estimate total delay. No statistics are sent
+to an outside service.
+
+QUICK TEST AT HOME
+------------------
+1. Follow the update and first-run instructions above.
+   Windows PowerShell runs the control panel in the background. Leave the
+   control panel open or minimized while broadcasting.
+
+2. Open Settings. Click Install missing tools only if enabled. Internet access is needed for the first
+   download. Wait for the tools to finish. The window may briefly appear
+   busy. On an existing installation this also installs any missing runtime.
+   No microphone or mixer is required for the following tests.
+
+3. Select the network address for the PC's local Wi-Fi or Ethernet adapter.
+   Avoid VPNs or unrelated virtual adapters. For an initial test leave
+   PWA / HTTPS blank. The PC serves the page while the panel is open
+   and streams audio during a broadcast. Anyone with network access to it can listen.
+
+4. Click Test audio... and choose a source.
+
+   Play an audio file on repeat...
+     Choose a local MP3, WAV, M4A, FLAC, OGG or AAC file. A spoken recording
+     is useful for testing delay. Try the included Sound-check.mp3.
+     The file plays directly into the stream until
+     you click Stop. It does not need to play on the computer speakers.
+
+   Share this computer's sound...
+     Confirm the prompt, then play something on the PC. Windows WASAPI
+     loopback sends everything playing through the default multimedia output,
+     including other apps, notifications and any Zoom audio routed there.
+     Close private audio first. Listen from another device to avoid feedback.
+     Protected content and apps using a different output may be silent.
+     If you change output devices, stop and restart the test.
+     The PC's own volume and muting may affect capture on some systems.
+
+   Play a quiet test tone
+     Sends a 440 Hz tone until stopped. Start at low phone volume.
+
+5. Click Generate QR code. On a phone on the same Wi-Fi, scan the code or enter
+   the displayed link. Tap Listen live. Compare speech on the phone with the
+   sound in the room. Open JW Library and then try locking the phone.
+   If the audio stops, try Advanced settings > Legacy and repeat.
+   To return to the in-person setting, select Advanced settings > Low delay.
+
+6. Click Stop on the PC when finished. A short buffered tail is possible.
+   The test choices are temporary and never replace the saved live source.
+   To switch sources, stop first. The operator can select a test source
+   only when the current broadcast is stopped.
+
+ON THE KINGDOM HALL PC
+----------------------
+Choose the mixer input that includes every intended speaker. Verify
+the correct LAN adapter. Choose Start live audio. Open the player on a phone
+and confirm the microphone is audible both in Zoom and in the player. The
+app does not change Zoom or Windows input gain. Keep the PC awake and the
+control window open or minimized. Closing the window stops the stream.
+
+Save settings remembers the live input and network. Check Start live audio at Windows sign-in
+and save to broadcast automatically when this user signs in. Only
+the saved live input can start automatically. If it is missing, the app asks
+for a selection. Stop ends the current broadcast. To disable automatic start,
+uncheck it and save or remove the Meeting Audio shortcut in shell:startup.
+Plan for privacy before enabling this. This feature can start a live mic
+whenever the account signs in, including outside meetings.
+
+The QR button can display, copy or save a PNG of the selected listening URL.
+Keep the address stable or regenerate the code if the URL changes. Old HTTP
+links ending in /congregation redirect to the new player while HTTP is used.
+See PWA-SETUP.txt for local DNS, trusted HTTPS, installation and phone tests.
+
+PHONE CONTROLS
+--------------
+Low delay uses WebRTC to reduce buffering in the hall. Phones without
+WebRTC use Legacy automatically. Switching modes restarts live playback.
+If Low delay cannot connect, try Advanced settings > Legacy. Mute,
+Pause, Resume live and Reconnect affect only the listener's phone. Resume
+joins the current meeting. Use the phone volume buttons on iPhone or where
+software volume is unavailable. Phones need media streaming support with
+their hearing aids. Lock-screen controls and background playback depend on
+the operating system and browser. There is no recording or playback history.
+
+NETWORK AND FIREWALL
+--------------------
+On the trusted Private network, allow tools\node\node.exe to receive TCP
+443 from the listening subnet for your secure listening link. An old rule
+limited to TCP 8889 does not cover 443. HTTP tests by IP address and
+manual HTTPS for other domains still use TCP 8889. For
+Low delay, also allow tools\mediamtx\mediamtx.exe on UDP 8189 and TCP 8189.
+Ports 8554 and 8891 are internal to the computer. Keep router ports closed.
+The application does not change firewall settings. If guest isolation blocks
+playback, the network administrator can allow just the listener ports between
+the congregation Wi-Fi and this PC.
+
+Optional example for a network administrator on the same local subnet
+Run once in an elevated PowerShell from %LOCALAPPDATA%\MeetingAudio\App
+on the trusted Private network if the required rules are missing.
+These examples are for managed HTTPS. Only add missing rules. If the
+WebRTC rules are already present, only the player rule may be needed.
+
+$playerExe = (Resolve-Path '.\tools\node\node.exe').Path
+$mediaExe = (Resolve-Path '.\tools\mediamtx\mediamtx.exe').Path
+New-NetFirewallRule -DisplayName 'Meeting Audio 1.8 Local HTTPS' -Direction Inbound -Program $playerExe -Protocol TCP -LocalPort 443 -RemoteAddress LocalSubnet -Profile Private -Action Allow
+New-NetFirewallRule -DisplayName 'Meeting Audio 1.3 WebRTC UDP' -Direction Inbound -Program $mediaExe -Protocol UDP -LocalPort 8189 -RemoteAddress LocalSubnet -Profile Private -Action Allow
+New-NetFirewallRule -DisplayName 'Meeting Audio 1.3 WebRTC TCP' -Direction Inbound -Program $mediaExe -Protocol TCP -LocalPort 8189 -RemoteAddress LocalSubnet -Profile Private -Action Allow
+
+To remove only these example rules
+Remove-NetFirewallRule -DisplayName 'Meeting Audio 1.8 Local HTTPS','Meeting Audio 1.3 WebRTC UDP','Meeting Audio 1.3 WebRTC TCP'
+
+TROUBLESHOOTING
+---------------
+If port 443 is in use, check which program is listening in PowerShell.
+Get-NetTCPConnection -LocalPort 443 -State Listen | Select-Object LocalAddress, OwningProcess
+Review the process in Task Manager before changing other services. A
+firewall rule cannot fix a port already in use.
+
+If pages fail, start a test, check the current link, Wi-Fi access, local DNS
+and firewall rules. If sound stops, tap Reconnect or try Legacy. If only
+Legacy fails, check logs\player.err.log. Check logs\ffmpeg.err.log for
+input errors and logs\mediamtx.out.log for the broadcast server. Logs can
+contain device details and local addresses. No meeting recording is created.
+
+If no microphone appears, allow desktop microphone access in Windows and
+refresh inputs. To test when Zoom has exclusive control, review the recording
+device's Advanced tab with the operator before changing any Windows settings.
+Distortion at the 3.5 mm input may need a lower mixer output level.
+
+If downloads are blocked, have the administrator review the following sources.
+The following tool paths and all logs are relative to
+%LOCALAPPDATA%\MeetingAudio\App. Extract tools there if needed.
+
+https://github.com/bluenviron/mediamtx/releases/tag/v1.22.1
+  tools\mediamtx\mediamtx.exe and tools\mediamtx\mediamtx.yml
+https://www.gyan.dev/ffmpeg/builds/ (Windows release essentials)
+  tools\ffmpeg\ffmpeg.exe
+https://nodejs.org/dist/latest-v24.x/ (win-x64 ZIP)
+  tools\node\node.exe
+
+The launcher runs the bundled PowerShell script with a process-only execution
+policy setting. It does not change the machine policy. Review the source and
+consult your administrator if application policies restrict it. The installer
+uses portable tools in the application folder. Keep them up to date.
