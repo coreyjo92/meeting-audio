@@ -1,8 +1,8 @@
 import re,subprocess,struct,io
 from pathlib import Path
 from PIL import Image
-root=Path('../src/KingdomHallAudio')
-items=re.findall("'([^']+)'",(root/'KingdomHallAudio.ps1').read_text().split('$programFiles=@(')[1].split(')')[0])
+root=Path('../src/MeetingAudio')
+items=re.findall("'([^']+)'",(root/'MeetingAudio.ps1').read_text().split('$programFiles=@(')[1].split(')')[0])
 assert {i.replace('\\','/') for i in items}=={str(f.relative_to(root)) for f in root.rglob('*') if f.is_file()}
 names=[];asm=['.section .rdata,"a"']; hdr='';unpack='static int unpack(void){\n';clean='static void clean(void){\n'
 for i,f in enumerate(items):
@@ -21,13 +21,13 @@ def block(key,val=b'',children=b'',typ=1):
  b=pad(pack('HHH',0,len(val)//(2 if typ else 1),typ)+w(key))+val
  if children:b=pad(b)+children
  return pack('H',len(b))+b[2:]
-strings=dict(FileDescription='Kingdom Hall Audio Setup',FileVersion='0.3.11.0',ProductName='Kingdom Hall Audio',ProductVersion='0.3.11',OriginalFilename='Kingdom-Hall-Audio-Setup-0.3.11.exe')
+strings=dict(FileDescription='Meeting Audio Setup',FileVersion='0.3.12.0',ProductName='Meeting Audio',ProductVersion='0.3.12',OriginalFilename='Meeting-Audio-Setup-0.3.12.exe')
 st=block('StringFileInfo',children=block('040904B0',children=b''.join(pad(block(k,w(v))) for k,v in strings.items())))
 var=block('VarFileInfo',children=block('Translation',pack('HH',1033,1200),typ=0))
-version=block('VS_VERSION_INFO',pack('13I',0xfeef04bd,65536,3,720896,3,720896,63,0,0x40004,1,0,0,0),pad(st)+var,0)
+version=block('VS_VERSION_INFO',pack('13I',0xfeef04bd,65536,3,786432,3,786432,63,0,0x40004,1,0,0,0),pad(st)+var,0)
 manifest=b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity type="win32" name="KingdomHallAudio.Setup" version="0.3.11.0" processorArchitecture="amd64"/>
+<assemblyIdentity type="win32" name="MeetingAudio.Setup" version="0.3.12.0" processorArchitecture="amd64"/>
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
 </assembly>'''
 icons={}
@@ -64,7 +64,7 @@ s=Path('setup.s').read_text()
 s=re.sub(r'\.section\s+\.rodata[^\n]*','.section .rdata,"a"',s)
 Path('main.s').write_text(s)
 run('as','main.s','-o','main.o')
-out='../Kingdom-Hall-Audio-Setup-0.3.11.exe'
+out='../Meeting-Audio-Setup-0.3.12.exe'
 def link(rva):
  a=asm.copy()
  ofs=64

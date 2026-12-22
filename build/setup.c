@@ -16,7 +16,7 @@ static W base[512],stage[512],path[512],sys[512],cmd[1600],app[512],sub[512];
 static Startup si;
 static Process proc;
 static W* add(W *dst,const W *src){while(*src)*dst++=*src++;*dst=0;return dst;}
-static int msg(const W *s,int flags){return MessageBoxW(0,s,L"Kingdom Hall Audio 0.3.11 | Setup",flags|0x10000);}
+static int msg(const W *s,int flags){return MessageBoxW(0,s,L"Meeting Audio 0.3.12 | Setup",flags|0x10000);}
 static B writeItem(const W* item,const unsigned char *data,D size){
  add(add(path,stage),item);
  H file=CreateFileW(path,0x40000000,0,0,1,0x80,0);
@@ -33,7 +33,7 @@ static int execute(const W*dir,B installing){
  p=add(p,sys);
  p=add(p,L"\" -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"");
  p=add(p,dir);
- p=add(p,L"\\KingdomHallAudio.ps1\"");
+ p=add(p,L"\\MeetingAudio.ps1\"");
  if(installing)add(p,L" -SetupOnly");
  si.cb=sizeof(si);
  if(!CreateProcessW(sys,cmd,0,0,0,0x08000000,0,dir,&si,&proc))return 1;
@@ -49,9 +49,9 @@ static int setup(void){
  D len=GetSystemDirectoryW(sys,400);
  if(!len||len>=400)return 1;
  add(sys+len,L"\\WindowsPowerShell\\v1.0\\powershell.exe");
- add(base+n,L"\\KingdomHallAudio");
+ add(base+n,L"\\MeetingAudio");
  add(add(app,base),L"\\App");
- if(msg(L"Install or update Kingdom Hall Audio for this Windows account?\n\nClose the broadcast panel first. Your saved settings, audio tools and HTTPS certificates will be kept.\n\nSetup will add a Start menu shortcut and open the broadcast panel.",0x41)!=1)return 2;
+ if(msg(L"Install or update Meeting Audio for this Windows account?\n\nClose the broadcast panel first. Your saved settings, audio tools and HTTPS certificates will be kept.\n\nSetup will add a Start menu shortcut and open the broadcast panel.",0x41)!=1)return 2;
  if(!CreateDirectoryW(base,0)&&GetLastError()!=183)return 1;
  W *p=add(add(stage,base),L"\\Setup-");
  D id=GetCurrentProcessId();
@@ -70,7 +70,7 @@ static int setup(void){
 }
 void entry(void){
  int result=setup();
- if(result==3)msg(L"Installation finished. Open Kingdom Hall Audio from the Start menu.",0x40);
+ if(result==3)msg(L"Installation finished. Open Meeting Audio from the Start menu.",0x40);
  else if(result!=0 && result!=2)msg(L"Setup could not finish. Check that Windows PowerShell is available and your account can write to Local AppData. Close the old panel and try again.",0x10);
  ExitProcess(result);
 }

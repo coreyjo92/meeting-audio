@@ -20,7 +20,7 @@ static H ABI create(W*s,D x,D y,H a,D how,D z,H b){
  created++;return (H)1;
 }
 static int ABI writefile(H f,const void*data,D len,D*count,H overlap){
- char path[512];sprintf(path,"../src/KingdomHallAudio/%s",strstr(buf,"Setup-a2000000\\")+15);
+ char path[512];sprintf(path,"../src/MeetingAudio/%s",strstr(buf,"Setup-a2000000\\")+15);
  for(char *p=path;*p;p++)if(*p=='\\')*p='/';
  FILE *fp=fopen(path,"rb");assert(fp);
  char *b=malloc(len);assert(fread(b,1,len,fp)==len && !memcmp(b,data,len) && fgetc(fp)==EOF);free(b);fclose(fp);
@@ -30,8 +30,8 @@ static int ABI start(W*exe,W*cmd,H x,H y,int inherit,D flags,H env,W*cwd,D*si,H*
  assert(*si==104 && flags==0x08000000 && !inherit);
  assert(!strcmp(str(exe),"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"));
  assert(created==28);
- if(!launched)assert(strstr(str(cmd),"\\Setup-a2000000\\KingdomHallAudio.ps1\" -SetupOnly"));
- else assert(strstr(str(cmd),"\\App\\KingdomHallAudio.ps1\"") && !strstr(buf,"-SetupOnly") && removed==28);
+ if(!launched)assert(strstr(str(cmd),"\\Setup-a2000000\\MeetingAudio.ps1\" -SetupOnly"));
+ else assert(strstr(str(cmd),"\\App\\MeetingAudio.ps1\"") && !strstr(buf,"-SetupOnly") && removed==28);
  launched++;return mode!=4;
 }
 static D ABI waitproc(H a,D d){return 0;}
