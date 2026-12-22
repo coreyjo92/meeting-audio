@@ -16,7 +16,7 @@ static W base[512],stage[512],path[512],sys[512],cmd[1600],app[512],sub[512];
 static Startup si;
 static Process proc;
 static W* add(W *dst,const W *src){while(*src)*dst++=*src++;*dst=0;return dst;}
-static int msg(const W *s,int flags){return MessageBoxW(0,s,L"Meeting Audio 0.3.15 | Setup",flags|0x10000);}
+static int msg(const W *s,int flags){return MessageBoxW(0,s,L"Meeting Audio 0.3.16 | Setup",flags|0x10000);}
 static B writeItem(const W* item,const unsigned char *data,D size){
  add(add(path,stage),item);
  H file=CreateFileW(path,0x40000000,0,0,1,0x80,0);
