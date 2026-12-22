@@ -1,0 +1,216 @@
+KINGDOM HALL AUDIO 0.3.11  |  Installing the listening app
+
+Wizard step 4
+-------------
+Basic setup (Free) uses an unencrypted link on your local network. Select
+Next for the QR code. You do not need a Cloudflare account or domain.
+Advanced setup (HTTPS) uses your own hostname. Select PWA / HTTPS to
+configure it. A working HTTPS link stays selected when you reopen setup.
+
+Listening address
+-----------------
+Use your own listening name wherever this guide shows audio.example.org.
+Open the listening link displayed on the Meeting tab while the Windows panel is open on the same
+local network, even before a broadcast. Port 443 is automatic. No router port forwarding is needed.
+A certificate already issued for this hostname works on the new port.
+Old links and Home Screen icons using port 8889 must be replaced.
+
+Test before setting up HTTPS
+----------------------------
+Use the regular listening link on your Wi-Fi first. The default HTTP address
+opens a browser player. You can try both listening modes without installing
+anything on a phone. Tap Listen live to start. Low delay is the default on
+supported phones unless you previously chose Legacy. Play a spoken
+recording. Try opening JW Library without playing media for two minutes,
+then lock the phone for another two. Check both hearing aids. Test the exact
+phone, browser and hearing aids that will be used during the meeting.
+
+If playback stops, choose Advanced settings > Legacy and repeat the
+test. Legacy plays a continuous MP3 stream through the phone's player.
+It usually buffers more than Low delay, so compare it with the sound in the
+room. Low delay uses WebRTC. Performance can vary between a browser tab and
+an installed app. If either stops, return to the player and tap Resume live
+or Reconnect. An incoming call or another app playing media can take over
+the audio output. A web app cannot prevent that or force background playback.
+Do not force-close the player when switching apps.
+
+Cloudflare setup for your Hall
+------------------------------
+Choose a dedicated domain or an unused subdomain in an active Cloudflare
+zone you control. If a website already uses example.org, leave its root
+alone and use a name like audio.example.org. Do not use a name belonging
+to another Hall. Setup may replace a private IPv4 record at the exact name.
+Each installation needs a unique name. Updates keep the current profile.
+Use a separate zone if you need to isolate DNS permissions from a website.
+
+1. Select this PC's Ethernet or Wi-Fi address in the broadcast panel. Use
+   the adapter that the phones can reach. Stop the broadcast before setup.
+   Reserve that IP in the router that assigns it. Do not forward ports.
+
+2. Sign in at https://dash.cloudflare.com/?to=/:account/settings/profile/api-tokens and create a
+   custom API token with Zone / Zone / Read and Zone / DNS / Edit.
+   In Zone Resources, include only the specific zone (e.g. example.org). This token
+   can edit DNS across that zone. Use a dedicated token for this PC.
+   Do not use a Global API Key or share your token in chat.
+
+3. Open Settings > PWA / HTTPS. Enter the listening domain without a URL
+   prefix or port. Check the IP shown. Supply the certificate account
+   email and paste the token in the masked box. Select Check setup.
+   This checks port 443 on the chosen IP, Cloudflare read access, DNS
+   delegation and access to the certificate service. It also compares
+   any existing challenge TXT record with the PC's DNS results. It does
+   not issue a certificate, save the token or edit DNS. A successful
+   check cannot guarantee issuance or phone access through the firewall.
+
+   If the check passes, review the subscriber agreement. If you agree,
+   tick the box and select Set up HTTPS once.
+   Leave the app open. The first run downloads lego v5.10.3 for Windows x64
+   from the official GitHub release, verifies the archive against GitHub's
+   SHA-256 digest and uses the Windows tar.exe utility to extract it.
+   Internet is needed for setup and renewal. No router changes are made.
+
+4. During issuance, allow about 90 seconds after the challenge appears
+   in Cloudflare. The certificate client uses a fixed delay before the
+   certificate authority verifies the TXT record. Do not modify or delete
+   challenge records during setup. If the setup fails, note the error
+   code. Check setup can be used without making additional requests for
+   certificates. Do not share token values, certificate keys or TXT data.
+
+   The app requests a public Let's Encrypt certificate using a temporary
+   DNS TXT challenge and tests it on this PC. The hostname will be public
+   in certificate transparency logs. Setup then creates or updates the
+   DNS-only A record for audio.example.org to the selected private IP.
+   Anyone can look up that private address. This does not publish the
+   audio stream to the internet. People who can reach the PC on the local
+   network can listen while you are broadcasting.
+
+   Setup creates a missing record or replaces one private IPv4 address. A matching
+   DNS-only address is left alone. A public A record, multiple A records,
+   or competing aliases or IPv6 addresses stop setup. Review Cloudflare
+   if a request times out. If a DNS update succeeds but saving locally
+   fails, correct the file permissions and run setup again.
+
+5. Click Test audio and generate a fresh QR code. On your phone, join the
+   same network and open https://audio.example.org/ in Safari or Chrome.
+   Check the certificate and listen. Never bypass a certificate warning.
+   On iPhone use Share > Add to Home Screen. On Android use Install app or
+   Add to Home screen. Test switching to JW Library and locking the screen.
+
+   Cloudflare may show the new address before devices have refreshed their
+   DNS caches. If the link still fails, check the DNS answer on the local
+   network. Some routers block public names pointing to private IPs.
+   A local DNS override for just audio.example.org can help if supported.
+   Check guest isolation, mesh routing and firewall access (READ-ME.txt).
+   The built-in HTTPS test cannot verify a separate phone's connection.
+
+Moving, renewal and privacy
+---------------------------
+Only the Set up HTTPS action changes the listening A record. When moving
+from home to the Kingdom Hall, select the new adapter and run that setup
+again. Only one destination can use this public A record at a time. Save
+the network and live input in the main panel for automatic startup.
+
+The panel checks the certificate at launch and every 12 hours while open.
+Within 30 days of expiry it asks lego to check renewal. Lego decides when
+due and can create temporary DNS challenge TXT records. A successful
+renewal loads into the running HTTPS server for new connections. Check the
+panel for errors. Open the app regularly with internet access. No task
+is installed to renew while the app is closed. If the certificate expired
+while the PC was off, complete setup again before broadcasting.
+
+Windows protects the saved token with the current user's DPAPI credentials.
+The account email, protected token, private keys, and certificate tool stay
+in %LOCALAPPDATA%\KingdomHallAudio\audio.example.org outside this package.
+Keys are private files on disk. Use a trusted Windows account and restrict
+access to the profile. Never share or upload the profile folder. A different
+PC or Windows account needs its own setup. To replace the token, paste a
+new token during setup. Revoke unused tokens in Cloudflare.
+
+To stop managed renewal, select PWA / HTTPS > Manual setup, clear the
+hostname and click Apply. This restores HTTP and leaves DNS as it is.
+Revoke the token when retiring the installation. Remove the saved profile
+only after confirming you no longer need its credentials or keys.
+
+Cloudflare API token walkthrough
+-------------------------------
+1. Sign in to the Cloudflare account that manages your domain. Click Open API tokens below, or go to your profile > Settings > User settings > API credentials > API tokens.
+
+2. Choose Create token. Name it something recognizable, such as Meeting Audio - Hall PC.
+
+3. Under Policies, choose Start from scratch > Start with a Zone policy. Choose Include > Specific zone. For audio.example.org, select example.org. Use only your own zone.
+
+4. Expand DNS & Zones. Select only these two permissions.
+
+    DNS     Edit
+    Zone    Read
+
+DNS Edit allows changes to all DNS records in the selected zone. A dedicated domain limits the impact. Never select all zones or use the Global API Key.
+
+5. Choose an expiration that allows certificate renewal. If the token expires, replace it in PWA / HTTPS before that date. Leave IP filtering blank unless you know the public IP this PC uses.
+
+6. Click Continue to summary. Check the zone and both permissions, then click Create token. Cloudflare shows the secret once. Copy it now. Keep it private and out of screenshots.
+
+7. Return to PWA / HTTPS. Enter the listening domain and certificate email, then paste the token in the masked field. Click Check setup. This checks access without changing DNS.
+
+8. If the check succeeds, review the agreement. If you accept, check the box and click Set up HTTPS once. Leave the window open until setup finishes. Windows protects the saved token for your account.
+
+https://dash.cloudflare.com/?to=/:account/settings/profile/api-tokens
+https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
+
+Manual HTTPS for other domains
+------------------------------
+An installable web app needs a secure origin trusted by the listener's phone.
+The operator must supply a hostname, DNS and matching certificate. The Windows
+app serves the page and audio directly. The following is one local setup.
+
+1. Use a dedicated hostname under a domain you control, such as
+   audio.example.org. Reserve the Windows PC's IPv4 address in the router.
+   Set that hostname in the local DNS used by congregation phones to resolve
+   to this IPv4 address. Verify the name resolves from the phones on Wi-Fi.
+   Keep the service local. No port forwarding or public web proxy is needed.
+
+2. Obtain a publicly trusted server certificate for that exact hostname.
+   A certificate client using DNS-01 validation can do this without opening
+   the web server to the internet. Arrange renewals. A self-signed certificate
+   or an origin-only certificate will usually fail the phone's trust check.
+   Never tell listeners to bypass a certificate warning.
+
+3. Create %LOCALAPPDATA%\KingdomHallAudio\App\tls on the operator PC.
+   Put the PEM chain (server certificate first, then intermediates) and its
+   unencrypted PEM private key there with these exact relative paths.
+
+       tls\fullchain.pem
+       tls\privkey.pem
+
+   Keep this installation in a private local folder. Restrict the private key
+   to the operator account and authorized administrators. Do not put the key
+   into the player folder, distribute it to listeners, or share an installed
+   copy of the software containing it. The server exposes only listed assets.
+
+4. Stop the broadcast. Click PWA / HTTPS > Manual setup. Enter the hostname and click Apply.
+   Start a test. Manual HTTPS normally uses TCP 8889, for
+   example https://audio.example.org:8889/ . Confirm a listener can open
+   that link without a certificate warning. Reprint QR codes when switching
+   from HTTP. Only the selected protocol will work. After renewing the files,
+   stop and restart the broadcast so the server reads the new certificate.
+
+5. Once the player opens, use Safari's Share menu on iPhone and choose
+   Add to Home Screen. Turn on Open as Web App if offered. On Android use
+   Chrome's Install app or Add to Home screen menu. The player also has
+   installation help. A home screen icon does not connect a device to Wi-Fi.
+   Local network access must be allowed if prompted.
+
+6. Test with one iPhone and one Android if possible. Repeat the app-switch
+   and screen-lock checks, mute, pause, reconnect, then test with the mixer
+   and Zoom running. Use the results on actual devices to choose a mode.
+   Stop the test and verify that sound has ended on the phones.
+
+The app caches its interface on supported HTTPS devices. It never caches
+meeting audio. The PC must be broadcasting for live playback. For HTTP testing
+again, stop playback, clear the Manual setup hostname and select Apply. The
+address changes back to the local IPv4 URL. Get a fresh QR code.
+
+References
+https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable
+https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API
+https://letsencrypt.org/docs/challenge-types/
