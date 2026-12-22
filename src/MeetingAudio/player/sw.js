@@ -1,4 +1,4 @@
-const name='meeting-audio-v0.3.18';
+const name='meeting-audio-v0.3.19';
 const shell=['/','/player.js','/captions.js','/style.css','/app.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(name).then(c=>c.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('meeting-audio-')&&k!==name).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
