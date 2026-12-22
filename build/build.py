@@ -21,13 +21,13 @@ def block(key,val=b'',children=b'',typ=1):
  b=pad(pack('HHH',0,len(val)//(2 if typ else 1),typ)+w(key))+val
  if children:b=pad(b)+children
  return pack('H',len(b))+b[2:]
-strings=dict(FileDescription='Meeting Audio Setup',FileVersion='0.3.17.0',ProductName='Meeting Audio',ProductVersion='0.3.17',OriginalFilename='Meeting-Audio-Setup-0.3.17.exe')
+strings=dict(FileDescription='Meeting Audio Setup',FileVersion='0.3.18.0',ProductName='Meeting Audio',ProductVersion='0.3.18',OriginalFilename='Meeting-Audio-Setup-0.3.18.exe')
 st=block('StringFileInfo',children=block('040904B0',children=b''.join(pad(block(k,w(v))) for k,v in strings.items())))
 var=block('VarFileInfo',children=block('Translation',pack('HH',1033,1200),typ=0))
-version=block('VS_VERSION_INFO',pack('13I',0xfeef04bd,65536,3,1114112,3,1114112,63,0,0x40004,1,0,0,0),pad(st)+var,0)
+version=block('VS_VERSION_INFO',pack('13I',0xfeef04bd,65536,3,1179648,3,1179648,63,0,0x40004,1,0,0,0),pad(st)+var,0)
 manifest=b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity type="win32" name="MeetingAudio.Setup" version="0.3.17.0" processorArchitecture="amd64"/>
+<assemblyIdentity type="win32" name="MeetingAudio.Setup" version="0.3.18.0" processorArchitecture="amd64"/>
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
 </assembly>'''
 icons={}
@@ -64,7 +64,7 @@ s=Path('setup.s').read_text()
 s=re.sub(r'\.section\s+\.rodata[^\n]*','.section .rdata,"a"',s)
 Path('main.s').write_text(s)
 run('as','main.s','-o','main.o')
-out='../Meeting-Audio-Setup-0.3.17.exe'
+out='../Meeting-Audio-Setup-0.3.18.exe'
 def link(rva):
  a=asm.copy()
  ofs=64

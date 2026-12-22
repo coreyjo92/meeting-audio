@@ -29,9 +29,9 @@ static int ABI writefile(H f,const void*data,D len,D*count,H overlap){
 static int ABI start(W*exe,W*cmd,H x,H y,int inherit,D flags,H env,W*cwd,D*si,H*proc){
  assert(*si==104 && flags==0x08000000 && !inherit);
  assert(!strcmp(str(exe),"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"));
- assert(created==29);
+ assert(created==30);
  if(!launched)assert(strstr(str(cmd),"\\Setup-a2000000\\MeetingAudio.ps1\" -SetupOnly"));
- else assert(strstr(str(cmd),"\\App\\MeetingAudio.ps1\"") && !strstr(buf,"-SetupOnly") && removed==29);
+ else assert(strstr(str(cmd),"\\App\\MeetingAudio.ps1\"") && !strstr(buf,"-SetupOnly") && removed==30);
  launched++;return mode!=4;
 }
 static D ABI waitproc(H a,D d){return 0;}
