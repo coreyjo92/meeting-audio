@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: meeting-audio-beta-0.4.15
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   SOURCE_URL: https://github.com/coreyjo92/meeting-audio/releases/download/v0.4.15/Meeting-Audio-Source-0.4.15.zip
   SOURCE_SHA256: c6e828a9430261f78c672e23500570eaba9d02206d6678803d3f4ea605a51f4f
@@ -90,10 +90,10 @@ jobs:
       - name: Fetch verified source and previous MediaMTX dependency
         run: |
           set -euo pipefail
-          curl -fLsS --retry 3 "$SOURCE_URL" -o source.zip
+          curl -fLsS --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 30 "$SOURCE_URL" -o source.zip
           echo "$SOURCE_SHA256  source.zip" | sha256sum -c -
           unzip -q source.zip -d source
-          curl -fLsS --retry 3 https://github.com/coreyjo92/meeting-audio/releases/download/v0.4.10/Meeting-Audio-Linux-x64-0.4.10-Beta.tar.gz -o previous.tar.gz
+          curl -fLsS --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 30 https://github.com/coreyjo92/meeting-audio/releases/download/v0.4.10/Meeting-Audio-Linux-x64-0.4.10-Beta.tar.gz -o previous.tar.gz
           echo 'cfaf9783cd3dbfaf321630483b0456c520580e87f14126c8bc29e872f63f6733  previous.tar.gz' | sha256sum -c -
           tar -xzf previous.tar.gz Meeting-Audio/resources/tools/mediamtx Meeting-Audio/resources/tools/MediaMTX-LICENSE.txt
           mkdir -p source/resources/tools
