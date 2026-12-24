@@ -1,0 +1,205 @@
+name: Build Meeting Audio 0.4.17 beta
+on:
+  push:
+    branches: [build-beta-0.4.17]
+    paths: ['.github/workflows/build-beta-0.4.17.yml']
+permissions:
+  contents: read
+concurrency:
+  group: meeting-audio-beta-0.4.17
+  cancel-in-progress: true
+env:
+  SOURCE_URL: https://github.com/coreyjo92/meeting-audio/releases/download/v0.4.17/Meeting-Audio-Source-0.4.17.zip
+  SOURCE_SHA256: 7e70bc07aade92c5b31612154fc36f690ebacbb20713fffe1ec5abd740242f5b
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch and verify source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -Uri $env:SOURCE_URL -OutFile source.zip
+          if ((Get-FileHash source.zip -Algorithm SHA256).Hash.ToLower() -ne $env:SOURCE_SHA256) { throw 'Source SHA-256 mismatch' }
+          Expand-Archive source.zip source
+      - name: Compile Windows desktop and audio helper
+        shell: pwsh
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustup update stable
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /target:exe /out:resources\MeetingAudioCapture.exe resources\ComputerSound.cs resources\ComputerAudioMain.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Capture helper compile failed' }
+          cargo build --locked --release
+          if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
+          node updates_test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Update tests failed' }
+          node landing_sync_test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Worker sync fixtures failed' }
+          node ui_contract_test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop HTML contract failed' }
+          node landing_sync_ui_test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Worker sync UI fixtures failed' }
+          node dns_switch_test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'DNS handoff fixtures failed' }
+          node dns_switch_ui_test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'DNS handoff UI fixtures failed' }
+      - name: Build NSIS installer
+        shell: pwsh
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $compiler = Join-Path $([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
+          if (!(Test-Path $compiler)) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS install failed' }
+          }
+          if (!(Test-Path $compiler)) { throw 'NSIS compiler unavailable' }
+          if (!(Test-Path target\release\WebView2Loader.dll)) {
+            $dll = Get-ChildItem target,"$env:USERPROFILE\.cargo\registry\src" -Recurse -File -Filter WebView2Loader.dll -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '[\\/](x64|amd64|x86_64)[\\/]' } | Select-Object -First 1
+            if ($dll) { Copy-Item $dll.FullName target\release\WebView2Loader.dll }
+          }
+          $script = (Get-Content preview.nsi -Raw).Replace('target\x86_64-pc-windows-gnu\debug\','target\release\')
+          # MSVC can link the WebView2 loader statically; include the DLL when present.
+          $script = $script.Replace('File "target\release\WebView2Loader.dll"','File /nonfatal "target\release\WebView2Loader.dll"')
+          Set-Content -Path ci-preview.nsi -Value $script -Encoding utf8
+          & $compiler /V3 ci-preview.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS build failed' }
+          $f = Get-Item ..\Meeting-Audio-Setup-0.4.17.exe
+          if ($f.Length -lt 100000 -or $f.Length -gt 100663296) { throw 'Unexpected installer size' }
+          Get-FileHash $f.FullName -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-0.4.17
+          path: Meeting-Audio-Setup-0.4.17.exe
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libxdo-dev libssl-dev libpulse-dev patchelf ffmpeg zstd unzip
+      - name: Fetch verified source and previous MediaMTX dependency
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 30 "$SOURCE_URL" -o source.zip
+          echo "$SOURCE_SHA256  source.zip" | sha256sum -c -
+          unzip -q source.zip -d source
+          curl -fLsS --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 30 https://github.com/coreyjo92/meeting-audio/releases/download/v0.4.10/Meeting-Audio-Linux-x64-0.4.10-Beta.tar.gz -o previous.tar.gz
+          echo 'cfaf9783cd3dbfaf321630483b0456c520580e87f14126c8bc29e872f63f6733  previous.tar.gz' | sha256sum -c -
+          tar -xzf previous.tar.gz Meeting-Audio/resources/tools/mediamtx Meeting-Audio/resources/tools/MediaMTX-LICENSE.txt
+          mkdir -p source/resources/tools
+          cp Meeting-Audio/resources/tools/* source/resources/tools/
+          rm -r Meeting-Audio
+      - name: Test actual desktop HTML startup in Chromium
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ma-ui-test"
+          "$RUNNER_TEMP/ma-ui-test/bin/python" -m pip install playwright
+          if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+            "$RUNNER_TEMP/ma-ui-test/bin/python" -m playwright install --with-deps chromium
+          fi
+          node ui_contract_test.cjs
+          "$RUNNER_TEMP/ma-ui-test/bin/python" startup_ui_test.py
+      - name: Build Linux desktop and HTTPS permission helper
+        working-directory: source
+        run: |
+          set -euo pipefail
+          rustup update stable
+          rustup default stable
+          cc -O2 -Wall -Wextra -Werror -fPIE -pie -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now resources/linux-https-bind.c -o resources/tools/https-bind
+          node linux_https_test.cjs
+          node https_test.cjs
+          node landing_test.cjs
+          node landing_sync_test.cjs
+          node landing_sync_ui_test.cjs
+          node dns_switch_test.cjs
+          node dns_switch_ui_test.cjs
+          node arch_update_test.cjs
+          rustc --edition=2021 --test arch_relaunch.rs -o /tmp/arch-relaunch-test
+          /tmp/arch-relaunch-test
+          node updates_test.cjs
+          node linux_firewall_test.cjs
+          node firewall_ui_test.cjs
+          node https_banner_test.cjs
+          node share_ui_test.cjs
+          node connection_test.cjs
+          cargo build --locked --release
+          file target/release/meeting-audio resources/tools/https-bind
+      - name: Package portable Linux and Arch Linux
+        run: |
+          set -euo pipefail
+          mkdir -p Meeting-Audio
+          cp source/target/release/meeting-audio source/README.md source/Meeting-Audio-Uninstall-Linux.sh Meeting-Audio/
+          cp -R source/resources Meeting-Audio/
+          chmod 755 Meeting-Audio/meeting-audio Meeting-Audio/Meeting-Audio-Uninstall-Linux.sh Meeting-Audio/resources/tools/mediamtx Meeting-Audio/resources/tools/https-bind
+          tar -czf Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz Meeting-Audio
+          archive_sha=$(sha256sum Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz | cut -d ' ' -f 1)
+          cp Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz source/packaging/arch/
+          sed -i "s/REPLACE_WITH_VERIFIED_0_4_17_LINUX_ARCHIVE_SHA256/$archive_sha/" source/packaging/arch/PKGBUILD
+          docker run --rm -v "$PWD/source/packaging/arch:/work" -w /work archlinux:base-devel bash -ec 'useradd -m builder; chown -R builder:builder /work; runuser -u builder -- makepkg -d --noconfirm --noprogressbar --nosign; pacman -Qip meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst; chmod a+r meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst'
+          cp source/packaging/arch/meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst .
+          tar --zstd -xOf meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst .PKGINFO | grep -Fx "depend = lego>=5"
+          tar --zstd -xOf meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst .PKGINFO | grep -Fx "depend = libsecret"
+      - name: Validate actual Arch lego dependency
+        run: |
+          set -euo pipefail
+          docker run --rm archlinux:base-devel bash -ec 'pacman -Syu --noconfirm --needed lego libsecret; pacman -Q lego libsecret; command -v secret-tool; lego run --help > /tmp/lego-help; for flag in --dns.propagation.wait --server --accept-tos --path; do grep -F -- "$flag" /tmp/lego-help; done'
+          tar --zstd -tf meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst | grep -F 'opt/meeting-audio-beta/resources/tools/https-bind'
+          sha256sum Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-0.4.17
+          path: |
+            Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz
+            meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst
+          if-no-files-found: error
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: packages
+      - name: Upload compiled beta packages to the existing prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view v0.4.17 --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = true
+          for name in Meeting-Audio-Setup-0.4.17.exe Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst; do
+            test -s "packages/$name"
+            test "$(stat -c %s "packages/$name")" -le 100663296
+          done
+          gh release upload v0.4.17 packages/Meeting-Audio-Setup-0.4.17.exe packages/Meeting-Audio-Linux-x64-0.4.17-Beta.tar.gz packages/meeting-audio-beta-0.4.17-1-x86_64.pkg.tar.zst --repo "$GITHUB_REPOSITORY"
+          cat > release-notes.md <<'NOTES'
+          ## Arch Linux automatically reopens after updating
+          - The in-app updater verifies the downloaded package, stops Meeting Audio services, requests pacman authorization, and confirms the installed package version.
+          - On success it schedules the new app under the original desktop user, waiting for the old process to exit so the listening port is free. The saved listening-page preference is respected; the broadcast remains stopped until the operator starts it.
+          - Cancelled or failed installations keep the current window open, with audio stopped. If automatic relaunch cannot be scheduled, reopen the app manually.
+          - **The update from 0.4.16 or earlier requires one final manual reopening.** Automatic relaunch applies to subsequent updates initiated in 0.4.17 or later.
+          - Windows installer and portable Linux installation are unchanged. Includes the optional 0.4.16 DNS switching feature.
+          
+          ## Updating
+          Settings → Maintenance → Include prereleases → Check for updates. Existing settings and dependencies remain. Unsigned beta packages. Actual Arch desktop/polkit update and listening-page restart still need physical testing. Stable 0.3.20 remains unchanged.
+          
+          Windows and Linux native builds, regression fixtures, Linux relaunch unit tests, Chromium startup smoke tests with simulated services, and Arch package metadata checks passed. Use Meeting-Audio-Source-0.4.17.zip for the beta source; automatic GitHub source snapshots reflect the stable branch.
+          NOTES
+          gh release edit v0.4.17 --repo "$GITHUB_REPOSITORY" --title 'Meeting Audio 0.4.17 Beta' --notes-file release-notes.md --prerelease
+          gh release view v0.4.17 --repo "$GITHUB_REPOSITORY" --json assets,isPrerelease,url
