@@ -46,6 +46,9 @@ jobs:
           }
           node wasapi_devices_test.cjs --native
           if ($LASTEXITCODE -ne 0) { throw 'WASAPI device fixtures failed' }
+          # Retain the source lock except for the unavailable registry revision.
+          cargo update -p regex-automata --precise 0.4.19
+          if ($LASTEXITCODE -ne 0) { throw 'Registry dependency resolution failed' }
           cargo build --locked --release
           if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
           node updates_test.cjs
@@ -152,6 +155,8 @@ jobs:
           node https_banner_test.cjs
           node share_ui_test.cjs
           node connection_test.cjs
+          # Resolve the same compatible patch on both platforms.
+          cargo update -p regex-automata --precise 0.4.19
           cargo build --locked --release
           file target/release/meeting-audio resources/tools/https-bind
       - name: Package portable Linux and Arch Linux
@@ -174,13 +179,15 @@ jobs:
           set -euo pipefail
           docker run --rm archlinux:base-devel bash -ec 'pacman -Syu --noconfirm --needed lego libsecret; pacman -Q lego libsecret; command -v secret-tool; lego run --help > /tmp/lego-help; for flag in --dns.propagation.wait --server --accept-tos --path; do grep -F -- "$flag" /tmp/lego-help; done'
           tar --zstd -tf meeting-audio-beta-0.4.20-1-x86_64.pkg.tar.zst | grep -F 'opt/meeting-audio-beta/resources/tools/https-bind'
-          sha256sum Meeting-Audio-Linux-x64-0.4.20-Beta.tar.gz meeting-audio-beta-0.4.20-1-x86_64.pkg.tar.zst
+          cp source/Cargo.lock Meeting-Audio-0.4.20-Cargo.lock
+          sha256sum Meeting-Audio-Linux-x64-0.4.20-Beta.tar.gz meeting-audio-beta-0.4.20-1-x86_64.pkg.tar.zst Meeting-Audio-0.4.20-Cargo.lock
       - uses: actions/upload-artifact@v4
         with:
           name: linux-0.4.20
           path: |
             Meeting-Audio-Linux-x64-0.4.20-Beta.tar.gz
             meeting-audio-beta-0.4.20-1-x86_64.pkg.tar.zst
+            Meeting-Audio-0.4.20-Cargo.lock
           if-no-files-found: error
   publish:
     needs: [windows, linux]
@@ -202,7 +209,7 @@ jobs:
             test -s "packages/$name"
             test "$(stat -c %s "packages/$name")" -le 100663296
           done
-          gh release upload v0.4.20 packages/Meeting-Audio-Setup-0.4.20.exe packages/Meeting-Audio-Linux-x64-0.4.20-Beta.tar.gz packages/meeting-audio-beta-0.4.20-1-x86_64.pkg.tar.zst --repo "$GITHUB_REPOSITORY"
+          gh release upload v0.4.20 packages/Meeting-Audio-Setup-0.4.20.exe packages/Meeting-Audio-Linux-x64-0.4.20-Beta.tar.gz packages/meeting-audio-beta-0.4.20-1-x86_64.pkg.tar.zst packages/Meeting-Audio-0.4.20-Cargo.lock --repo "$GITHUB_REPOSITORY"
           cat > release-notes.md <<'NOTES'
           ## WASAPI microphone discovery fix
           - Corrects the Windows Core Audio endpoint collection interface so active recording devices appear with the (WASAPI) suffix. Original DirectShow inputs and persisted settings remain.
@@ -216,7 +223,7 @@ jobs:
           ## Updating
           Settings → Maintenance → Include prereleases → Check for updates. Existing settings and dependencies remain. Unsigned beta packages. Stable 0.3.20 remains unchanged.
 
-          Windows Core Audio device enumeration on the build runner, WASAPI format and silence fixtures, Windows and Linux native builds, Chromium startup/update/replay tests and Arch packaging checks passed. Actual mixer and listening tests are still required. Use Meeting-Audio-Source-0.4.20.zip for the beta source; automatic GitHub source snapshots reflect the stable branch.
+          Windows Core Audio device enumeration on the build runner, WASAPI format and silence fixtures, Windows and Linux native builds, Chromium startup/update/replay tests and Arch packaging checks passed. Actual mixer and listening tests are still required. Use Meeting-Audio-Source-0.4.20.zip for the beta source; automatic GitHub source snapshots reflect the stable branch. To reproduce the compiled builds, replace the ZIP’s Cargo.lock with Meeting-Audio-0.4.20-Cargo.lock (CI pinned regex-automata to the available compatible 0.4.19 patch).
           NOTES
           gh release edit v0.4.20 --repo "$GITHUB_REPOSITORY" --title 'Meeting Audio 0.4.20 Beta' --notes-file release-notes.md --prerelease
           gh release view v0.4.20 --repo "$GITHUB_REPOSITORY" --json assets,isPrerelease,url
