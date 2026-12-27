@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 env:
   SOURCE_URL: https://github.com/coreyjo92/meeting-audio/releases/download/v0.4.23/Meeting-Audio-Source-0.4.23.zip
-  SOURCE_SHA256: cb5e259dc7ccdc92bf9852604cfc290efca791b3623a44be0cdcd7fbbbff78c2
+  SOURCE_SHA256: d455197442c41bb6ec4c06a22952c25d96c98aa6dfae29e677cd8d0239bffa8c
 jobs:
   windows:
     runs-on: windows-latest
